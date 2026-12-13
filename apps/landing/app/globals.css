@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+@import '@singularity/ui/theme.css';
+@import '@fontsource-variable/bricolage-grotesque/standard.css';
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.display {
+  font-variation-settings: 'opsz' 96, 'wdth' 100;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 0.92;
+}
+
+.condensed {
+  font-variation-settings: 'wdth' 85;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  height: 3rem;
+  padding: 0 1.5rem;
+  border-radius: 999px;
+  font-weight: 620;
+  transition: background-color 160ms, transform 160ms;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn-aura {
+  background: var(--color-aura);
+  color: var(--color-ink);
+}
+.btn-aura:hover {
+  background: color-mix(in oklab, var(--color-aura) 85%, white);
+}
+.btn-ghost {
+  border: 1px solid var(--color-line);
+}
+.btn-ghost:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-aura);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

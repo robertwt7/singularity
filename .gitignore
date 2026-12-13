@@ -1,0 +1,11 @@
+node_modules
+dist
+.next
+*.tsbuildinfo
+.env
+.env.local
+data/
+services/gpu/.venv
+services/gpu/__pycache__
+test-results
+playwright-report

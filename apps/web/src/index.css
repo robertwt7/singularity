@@ -1,0 +1,132 @@
+@import 'tailwindcss';
+@import '@singularity/ui/theme.css';
+@import '@fontsource-variable/bricolage-grotesque/standard.css';
+
+:root {
+  --aura: #a49bff;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .glass {
+    background: var(--color-glass);
+    backdrop-filter: blur(22px) saturate(1.4);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    border: 1px solid var(--color-line);
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.5rem;
+    padding: 0 1rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 520;
+    font-variation-settings: 'wdth' 92;
+    color: var(--color-text);
+    transition: background-color 160ms, color 160ms, transform 160ms;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+  .btn:active {
+    transform: scale(0.97);
+  }
+  .btn[aria-pressed='true'] {
+    background: var(--color-text);
+    color: var(--color-ink);
+  }
+  .btn-aura {
+    background: var(--aura);
+    color: var(--color-ink);
+    font-weight: 640;
+    transition: background-color 1.2s, transform 160ms;
+  }
+  .btn-aura:hover {
+    background: color-mix(in oklab, var(--aura) 85%, white);
+  }
+  .field {
+    width: 100%;
+    border-radius: var(--radius-control);
+    background: rgb(0 0 0 / 0.28);
+    border: 1px solid var(--color-line);
+    padding: 0.55rem 0.7rem;
+    font-size: 0.875rem;
+    color: var(--color-text);
+    outline: none;
+  }
+  .field:focus {
+    border-color: var(--aura);
+  }
+  .kbd {
+    font-size: 0.7rem;
+    padding: 0.05rem 0.35rem;
+    border-radius: 5px;
+    border: 1px solid currentColor;
+    opacity: 0.6;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--aura);
+  outline-offset: 2px;
+}
+
+input[type='range'] {
+  accent-color: var(--aura);
+}
+
+.display {
+  font-variation-settings: 'opsz' 96, 'wdth' 100;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 0.92;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* React Flow, restyled to sit on glass */
+.react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: rgb(200 190 255 / 0.45);
+  --xy-edge-stroke-selected: var(--aura);
+  --xy-connectionline-stroke: var(--aura);
+  --xy-minimap-background-color: transparent;
+  --xy-controls-button-background-color: rgb(22 19 52 / 0.9);
+  --xy-controls-button-color: var(--color-text);
+  --xy-controls-button-border-color: var(--color-line);
+}
+.react-flow__handle {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--color-ink);
+}
+.react-flow__edge-path {
+  stroke-width: 2;
+}
+.react-flow__attribution {
+  background: transparent;
+  opacity: 0.4;
+}

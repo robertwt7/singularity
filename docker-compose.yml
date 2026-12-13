@@ -1,0 +1,28 @@
+# docker compose up                     → app on http://localhost:8787 (cloud providers via keys)
+# docker compose --profile gpu up       → plus the local GPU sidecar (SDXL-Turbo, F5-TTS, Whisper)
+services:
+  app:
+    build: .
+    ports: ['8787:8787']
+    env_file: { path: .env, required: false }
+    environment:
+      GPU_URL: http://gpu:8188
+      SITE_URL: ${SITE_URL:-http://localhost:8787}
+    volumes: ['data:/data']
+    restart: unless-stopped
+
+  gpu:
+    profiles: [gpu]
+    build: ./services/gpu
+    volumes: ['models:/models']
+    environment:
+      WARM_IMAGE: '1'
+    deploy:
+      resources:
+        reservations:
+          devices: [{ driver: nvidia, count: 1, capabilities: [gpu] }]
+    restart: unless-stopped
+
+volumes:
+  data:
+  models:

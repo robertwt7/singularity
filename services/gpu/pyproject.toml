@@ -1,0 +1,31 @@
+[project]
+name = "singularity-gpu"
+version = "0.1.0"
+description = "Local GPU sidecar for Singularity: SDXL-Turbo img2img, F5-TTS voice cloning, Whisper STT"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.32",
+  "python-multipart>=0.0.12",
+  "torch>=2.5",
+  "torchaudio>=2.5",
+  "diffusers>=0.32",
+  "transformers>=4.46",
+  "accelerate>=1.1",
+  "pillow>=11",
+  "faster-whisper>=1.1",
+  "f5-tts>=1.0",
+  "soundfile>=0.12",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu124" }
+torchaudio = { index = "pytorch-cu124" }
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true

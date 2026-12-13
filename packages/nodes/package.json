@@ -1,0 +1,25 @@
+{
+  "name": "@singularity/nodes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./rituals": "./src/rituals.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@singularity/core": "workspace:*",
+    "three": "^0.180.0",
+    "troika-three-text": "^0.52.4",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "vitest": "^3.2.7"
+  }
+}

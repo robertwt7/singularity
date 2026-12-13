@@ -1,0 +1,19 @@
+{
+  "name": "singularity",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @singularity/server --filter @singularity/web --filter @singularity/landing dev",
+    "dev:app": "pnpm --parallel --filter @singularity/server --filter @singularity/web dev",
+    "build": "pnpm --filter @singularity/web build && pnpm --filter @singularity/landing build",
+    "start": "pnpm --parallel --filter @singularity/server --filter @singularity/landing start",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "gpu": "cd services/gpu && uv run uvicorn app:app --host 127.0.0.1 --port 8188"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  }
+}

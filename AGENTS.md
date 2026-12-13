@@ -1,0 +1,51 @@
+# AGENTS.md
+
+## The goal
+
+The owner's brief (2026-12-13), in their words: *"build me something that pushes the web to the limit … crazy and extensible. Imagine we have all these open models where we can generate image, clone voice, and detect things with camera … something super crazy that I can use and share."* They asked for React, a monorepo with Hono as the backend and SQLite as the database, so it is simple to run and host.
+
+What got built: **Singularity**, a full-screen WebGL camera playground. Every AI power is a **node**; a wired graph of nodes is a **ritual**; any ritual can be shared as a short link that runs on the visitor's own camera.
+
+Every change is judged against three things:
+- **Jaw-drop:** the first ten seconds must impress.
+- **Extensible:** a new model or effect is one new node file.
+- **Shareable:** a link must work for anyone, with no keys.
+
+## Decisions the owner made
+
+- **Hybrid compute.** Vision (MediaPipe) and all rendering run in the visitor's browser, so share links always work. Generation goes through the server's provider layer: `local` (the `services/gpu` sidecar on the owner's RTX 3080) or `fal`, picked per request.
+- **SEO lives in `apps/landing` (Next.js).** The playground itself stays Vite under `/app`. Don't move the app into Next.
+- **Work autonomously.** The owner asked for auto mode; make calls and report them.
+
+## Design calls made while building (changeable, but know why they exist)
+
+- **Voice-clone consent is a hard guardrail.** A reference clip must be recorded live in the app while the person reads `CONSENT_LINE` (`packages/core/src/constants.ts`). The server rejects any other reference text, there is no upload path, and a voice is bound to the `x-client-id` of the browser that recorded it. Keep all three properties.
+- **Public servers are gated by `OWNER_TOKEN`.** With it set, the server's own GPU and keys serve only requests carrying the token. Visitors bring their own keys, which live in localStorage and are sent per request as `x-fal-key` / `x-anthropic-key`.
+- **Rituals are immutable.** Share always inserts a new row; remixes record `parent_slug`.
+- **Claude default is `claude-opus-5-5`** (`LLM_MODEL` overrides), with `fallbacks: "default"` and low effort for short spoken replies (`apps/server/src/routes/llm.ts`). Read the claude-api skill before touching that file.
+- **Look and feel.** The interface takes its accent colour from the camera (`--aura`, sampled in `engine.sampleAura`). Bricolage Grotesque is the only typeface. Each node category has one hue (`packages/ui/theme.css`). Keep the one bold move and keep everything else quiet.
+
+## How the code is meant to grow
+
+- **New capability → new node.** Write one `defineNode()` in `packages/nodes/src/nodes/` and add it to `BUILTIN_NODES`. Params are a zod schema with `.describe()` labels, and the inspector renders them automatically.
+  - Buttons go in `actions`. Nodes stay free of React.
+  - Return `false` from `onParams` when a param change needs a full re-create (for example resolution or particle density).
+- **New model → provider method.** Add it to `Provider` in `apps/server/src/providers/types.ts`, implement it for `local.ts` and/or `fal.ts`, expose a route, and add the sidecar endpoint in `services/gpu/app.py`.
+- **Values are in display space.** Landmarks and detection boxes are normalized 0..1 with y down and mirroring already applied. Map them to the scene with `frameToWorld()` (`packages/nodes/src/lib/fit.ts`), which also does the cover-fit crop the shaders use.
+- **Slow work goes through `latestWins()`.** It allows one job in flight and keeps only the newest pending one. The frame loop must never wait on a model.
+- **Shared resources come from services.** Cameras and the mic are memoized in `apps/web/src/engine/engine.ts`, so re-creating a node is cheap. Reach for `ctx.services`, not `getUserMedia`.
+- **Built-in rituals are pure data** (`packages/nodes/src/rituals.ts`). The server seeds them, and a test validates every graph against the real registry.
+
+## Gotchas
+
+- **Pinned versions are deliberate.** TypeScript 5.9, Hono 4, Vite 7, Next 15, zod 3 API, React Flow 12, three 0.180 and `@hono/node-ws` **1.3.0** (1.3.2 needs node-server 2.x). Newer majors exist on npm; bump them on purpose, never as a side effect.
+- **MediaPipe** `@mediapipe/tasks-vision@1.4.0` loads its wasm from the jsDelivr CDN and its models from storage.googleapis.com (`packages/nodes/src/lib/vision.ts`). The version string there must match `package.json`.
+- **troika-three-text has no types.** `packages/nodes/src/troika.d.ts` supplies them via a triple-slash reference in `fx-text.ts`, so consumers like `apps/web` see them too.
+- **Dev ports.** In dev the landing (:3000) rewrites `/api/*` to Hono (:8787), and the app's share links point at :3000 (`shareOrigin()` in `apps/web/src/lib/router.ts`). In production everything is one origin: Hono serves `/api` and `/app` and proxies the rest to Next (`LANDING_URL`).
+- **Disk space.** The owner's disk had about 6 GB free, so `services/gpu` (torch + weights, about 12 GB) has only been dependency-resolved (`uv lock`), never installed or run. Its F5-TTS and diffusers calls are unverified on real hardware. Docker was not available either, so `Dockerfile` and `docker-compose.yml` are untested.
+
+## Verifying a change
+
+- `make` lists the everyday commands. `make check` (tests + typecheck) must stay green.
+- To check visuals, drive the real app with `playwright-core` from the scratchpad (Chromium build 1208 is cached; use `playwright-core@1.58`), with the flags `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream --use-angle=swiftshader`. The fake camera shows a green test pattern. Software GL runs at about 2.5 fps, so give the particle intro 45 s or more.
+- To exercise the generation paths without GPU weights, run a mock sidecar on :8188 that echoes the JPEG back from `/image`, and start the server with `GPU_URL=http://127.0.0.1:8188`.

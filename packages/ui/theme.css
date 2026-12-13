@@ -1,0 +1,23 @@
+/* Shared design tokens for the app (apps/web) and the landing (apps/landing). Tailwind v4 @theme. */
+@theme {
+  --color-ink: #08061c;
+  --color-ink-2: #110e2b;
+  --color-glass: rgb(22 19 52 / 0.62);
+  --color-line: rgb(170 160 255 / 0.16);
+  --color-text: #eeebfa;
+  --color-muted: #9592b5;
+  --color-aura: var(--aura, #a49bff);
+
+  --color-cat-input: #6fe3f5;
+  --color-cat-vision: #b39bff;
+  --color-cat-audio: #f7a8d8;
+  --color-cat-ai: #ffd36a;
+  --color-cat-transform: #8ff0b4;
+  --color-cat-fx: #ff9fae;
+  --color-cat-output: #f4f2ff;
+
+  --font-sans: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --radius-panel: 18px;
+  --radius-control: 10px;
+}
