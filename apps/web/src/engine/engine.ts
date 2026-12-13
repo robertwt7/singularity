@@ -52,7 +52,10 @@ class Engine {
       },
       media: {
         speakingUntil: 0,
-        camera: (opts) => this.stream(`cam:${opts?.width}`, { video: { width: { ideal: opts?.width ?? 1280 }, height: { ideal: opts?.height ?? 720 }, facingMode: 'user' } }),
+        camera: (opts) =>
+          this.stream(`cam:${opts?.width}:${opts?.facing ?? 'user'}`, {
+            video: { width: { ideal: opts?.width ?? 1280 }, height: { ideal: opts?.height ?? 720 }, facingMode: opts?.facing ?? 'user' },
+          }),
         mic: () => this.stream('mic', { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }),
         audioContext: () => {
           if (!this.ctx) this.ctx = new AudioContext()
@@ -160,6 +163,16 @@ class Engine {
 
   action(nodeId: string, actionId: string) {
     return this.runtime.action(nodeId, actionId)
+  }
+
+  /** The latest value a node emitted on a port (what coach screens read every frame). */
+  value<T = unknown>(nodeId: string, port: string): T | undefined {
+    return this.runtime.value(nodeId, port) as T | undefined
+  }
+
+  /** Override a node output; see Runtime.pin. Used by the dev replay hook. */
+  pin(nodeId: string, port: string, value: unknown) {
+    this.runtime.pin(nodeId, port, value)
   }
 
   /** Tint the interface with the average colour of whatever the camera sees. */

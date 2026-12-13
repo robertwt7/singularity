@@ -4,8 +4,12 @@ services:
   app:
     build: .
     ports: ['8787:8787']
-    env_file: { path: .env, required: false }
+    env_file: [{ path: .env, required: false }]
+    # These win over .env, whose values are for running outside Docker.
     environment:
+      DATABASE_PATH: /data/singularity.db
+      PORT: '8787'
+      LANDING_URL: http://127.0.0.1:3000
       GPU_URL: http://gpu:8188
       SITE_URL: ${SITE_URL:-http://localhost:8787}
     volumes: ['data:/data']

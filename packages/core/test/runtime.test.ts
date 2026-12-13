@@ -17,6 +17,18 @@ const chain = (value = 3): Graph => ({
 })
 
 describe('Runtime', () => {
+  it('pins an output so downstream nodes see the pinned value instead of what the node emits', async () => {
+    const rt = new Runtime(registry, {})
+    await rt.apply(chain(3))
+    rt.pin('a', 'out', 10)
+    rt.tick(0, 16)
+    expect(rt.state('c').received).toEqual([20])
+    expect(rt.value('a', 'out')).toBe(10)
+    rt.pin('a', 'out', undefined)
+    rt.tick(16, 16)
+    expect(rt.state('c').received).toEqual([20, 6])
+  })
+
   it('propagates values through a chain within a single tick', async () => {
     const rt = new Runtime(registry, {})
     await rt.apply(chain(3))

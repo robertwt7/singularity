@@ -11,6 +11,18 @@ Open it and your webcam dissolves into 262,144 GPU particles that you push aroun
 | **Echo** | Talk, and a reply comes back in a clone of *your own* voice; the particles breathe with it. | Claude; voice clone optional (falls back to the browser voice) |
 | **Oracle Eye** | Thermal vision with AR object tags, plus an oracle that looks through your camera and narrates. | Claude |
 
+## Coaches: the everyday part
+
+Three full-screen tools built from the same nodes. They need no keys, and no video leaves the browser.
+
+| Coach | What it does | Link |
+|---|---|---|
+| **Rep Coach** | Counts push-ups, squats and jumping jacks, and times planks. It checks your form ("Go lower", "Hips sagging") and calls your count out loud. Half reps don't count. **Challenge a friend** makes a link with a leaderboard. | `/app/coach/reps` |
+| **Speaking Coach** | A teleprompter that follows your voice, with live pace, filler words, long pauses and eye contact. With Claude it drafts your script and suggests a tighter version, which it can read back in your own cloned voice. | `/app/coach/speak` |
+| **Pulse** | Reads your heart rate from tiny colour changes in your face (remote PPG), lets the particles beat with it, and walks you through box or 4-7-8 breathing, then measures again. Not a medical device. | `/app/coach/pulse` |
+
+History, personal bests and day streaks are kept per browser. On a phone the camera needs HTTPS, so use a deploy or a tunnel; plain `localhost` only works on the same machine.
+
 ## Quick start
 
 ```bash
@@ -93,6 +105,19 @@ For a new *model*, add a method to the server `Provider` interface (`apps/server
 
 Rituals are immutable: **Share** saves a new row with a canvas thumbnail and copies `/r/<slug>`. That page is rendered by Next.js with Open Graph and Twitter tags and a generated 1200×630 preview image, so links unfurl properly in chat apps. Remixing a ritual records its parent.
 
+## Database and migrations
+
+SQLite via better-sqlite3 and drizzle. The schema lives in `apps/server/src/schema.ts`, and the SQL migrations in `apps/server/drizzle/`. The server applies any pending migrations every time it starts, so `make dev`, `make prod` and Docker all migrate on their own.
+
+```bash
+# edit apps/server/src/schema.ts, then:
+make db-migration   # writes the next SQL file in apps/server/drizzle/; review it and commit it
+make db-studio      # browse the database
+make db-backup      # consistent snapshot into data/backup-<timestamp>.db
+```
+
+The database is one file on the server's disk: `DATABASE_PATH`, which in dev resolves to `apps/server/data/singularity.db`. In Docker it is `/data/singularity.db` on the `data` volume, so it survives rebuilds. Back it up before deploying a new migration.
+
 ## Hosting
 
 ```bash
@@ -106,7 +131,8 @@ Set `OWNER_TOKEN` before exposing it publicly. Your server's own GPU and keys th
 ## Consent and privacy
 
 - Voice cloning only uses a clip recorded **live in the app**, of the person reading a consent line. The server rejects any other reference text, there is no file upload, and a cloned voice is tied to the browser that recorded it, so people who open your shared rituals can't use it.
-- Camera frames never leave the device unless a node marked **model** is in the graph (Image Gen, Claude with vision).
+- Camera frames never leave the device unless a node marked **model** is in the graph (Image Gen, Claude with vision). The coaches never upload video. They save only numbers (count, form score, bpm, pace) to the history.
+- The Speaking Coach uses the browser's own speech recognition, which in Chrome is processed by Google.
 
 ## Tests
 

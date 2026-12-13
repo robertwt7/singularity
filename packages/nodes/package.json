@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./rituals": "./src/rituals.ts"
+    "./rituals": "./src/rituals.ts",
+    "./testing": "./src/testing/poses.ts",
+    "./coaches": "./src/coaches.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

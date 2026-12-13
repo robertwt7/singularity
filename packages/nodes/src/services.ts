@@ -38,7 +38,7 @@ export interface ApiService {
 }
 
 export interface MediaService {
-  camera(opts?: { width?: number; height?: number }): Promise<MediaStream>
+  camera(opts?: { width?: number; height?: number; facing?: 'user' | 'environment' }): Promise<MediaStream>
   mic(): Promise<MediaStream>
   audioContext(): AudioContext
   /** Set by speaking nodes so listening nodes can ignore our own voice (no feedback loops). */

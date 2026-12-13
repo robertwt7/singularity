@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og'
+import { ogFonts } from '@/lib/og-fonts'
 import { getRitual, hueOf, powersOf, thumbnailDataUri } from '@/lib/api'
 
 /** HSL → rgb() string; the OG renderer only understands rgb/hex in gradients. */
@@ -23,7 +24,7 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
 
   return new ImageResponse(
     (
-      <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', background: '#08061c', color: '#eeebfa' }}>
+      <div style={{ width: '100%', height: '100%', display: 'flex', position: 'relative', background: '#08061c', color: '#eeebfa', fontFamily: 'Bricolage' }}>
         {thumb ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={thumb} width={1200} height={630} style={{ position: 'absolute', inset: 0, objectFit: 'cover' }} alt="" />
@@ -40,6 +41,6 @@ export default async function OgImage({ params }: { params: Promise<{ slug: stri
         </div>
       </div>
     ),
-    size,
+    { ...size, fonts: await ogFonts() },
   )
 }

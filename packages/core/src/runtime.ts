@@ -23,6 +23,7 @@ export class Runtime {
   private edgesFrom = new Map<string, GraphEdge[]>()
   private edgeInto = new Map<string, GraphEdge>()
   private values = new Map<string, unknown>()
+  private pins = new Map<string, unknown>()
   private statuses = new Map<string, NodeStatus>()
   private listeners = new Set<StatusListener>()
   private generation = 0
@@ -136,6 +137,25 @@ export class Runtime {
   }
 
   private emit(nodeId: string, port: string, value: unknown) {
+    if (this.pins.has(`${nodeId}:${port}`)) return
+    this.route(nodeId, port, value)
+  }
+
+  /**
+   * Replace an output with a fixed value until unpinned (pass undefined). Whatever the node emits
+   * meanwhile is dropped. Used for debugging and to replay recorded inputs in tests.
+   */
+  pin(nodeId: string, port: string, value: unknown) {
+    const k = `${nodeId}:${port}`
+    if (value === undefined) {
+      this.pins.delete(k)
+      return
+    }
+    this.pins.set(k, value)
+    this.route(nodeId, port, value)
+  }
+
+  private route(nodeId: string, port: string, value: unknown) {
     this.values.set(`${nodeId}:${port}`, value)
     const edges = this.edgesFrom.get(`${nodeId}:${port}`)
     if (!edges) return

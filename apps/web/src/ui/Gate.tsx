@@ -2,6 +2,8 @@ import { motion } from 'motion/react'
 import { useState } from 'react'
 import { engine } from '../engine/engine'
 import { useStore } from '../store'
+import { COACHES } from '@singularity/nodes'
+import { navigate } from '../lib/router'
 
 export function Gate() {
   const title = useStore((s) => s.title)
@@ -48,6 +50,24 @@ export function Gate() {
             </button>
           </div>
           {error && <p className="mt-4 text-sm text-cat-fx" role="alert">{error}</p>}
+          <p className="mt-6 text-sm text-text/80">
+            Or train with a coach:{' '}
+            {COACHES.map((c, i) => (
+              <span key={c.id}>
+                <a
+                  className="underline decoration-text/30 underline-offset-4 hover:decoration-aura"
+                  href={`${import.meta.env.BASE_URL}coach/${c.id}`}
+                  onClick={(e) => {
+                    e.preventDefault()
+                    navigate({ kind: 'coach', coach: c.id })
+                  }}
+                >
+                  {c.title}
+                </a>
+                {i < COACHES.length - 2 ? ', ' : i === COACHES.length - 2 ? ' or ' : '.'}
+              </span>
+            ))}
+          </p>
           <p className="mt-6 max-w-[30rem] text-sm leading-relaxed text-muted">
             Video is processed on this device. Only nodes that generate images, voices or text send a frame or a clip to a model, and they’re marked in the graph.
           </p>

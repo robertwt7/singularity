@@ -6,6 +6,8 @@ The owner's brief (2026-12-13), in their words: *"build me something that pushes
 
 What got built: **Singularity**, a full-screen WebGL camera playground. Every AI power is a **node**; a wired graph of nodes is a **ritual**; any ritual can be shared as a short link that runs on the visitor's own camera.
 
+Then the owner asked for something people use every day, not just spectacle. They picked three **coaches** (Rep Coach, Speaking Coach, Pulse), each a full-screen tool at `/app/coach/<id>` with per-browser history. Rep Coach adds challenge links (`/c/<slug>`) with a leaderboard.
+
 Every change is judged against three things:
 - **Jaw-drop:** the first ten seconds must impress.
 - **Extensible:** a new model or effect is one new node file.
@@ -23,6 +25,7 @@ Every change is judged against three things:
 - **Public servers are gated by `OWNER_TOKEN`.** With it set, the server's own GPU and keys serve only requests carrying the token. Visitors bring their own keys, which live in localStorage and are sent per request as `x-fal-key` / `x-anthropic-key`.
 - **Rituals are immutable.** Share always inserts a new row; remixes record `parent_slug`.
 - **Claude default is `claude-opus-5-5`** (`LLM_MODEL` overrides), with `fallbacks: "default"` and low effort for short spoken replies (`apps/server/src/routes/llm.ts`). Read the claude-api skill before touching that file.
+- **Coaches stay honest.** A half rep is never counted. No bpm is shown below the quality gate (`QUALITY_THRESHOLD` in `packages/nodes/src/lib/rppg.ts`). Coaches never upload video, and Pulse makes no medical claims. Mobile matters for coaches (phone on the floor for push-ups), so check them at 390×844.
 - **Look and feel.** The interface takes its accent colour from the camera (`--aura`, sampled in `engine.sampleAura`). Bricolage Grotesque is the only typeface. Each node category has one hue (`packages/ui/theme.css`). Keep the one bold move and keep everything else quiet.
 
 ## How the code is meant to grow
@@ -35,6 +38,8 @@ Every change is judged against three things:
 - **Slow work goes through `latestWins()`.** It allows one job in flight and keeps only the newest pending one. The frame loop must never wait on a model.
 - **Shared resources come from services.** Cameras and the mic are memoized in `apps/web/src/engine/engine.ts`, so re-creating a node is cheap. Reach for `ctx.services`, not `getUserMedia`.
 - **Built-in rituals are pure data** (`packages/nodes/src/rituals.ts`). The server seeds them, and a test validates every graph against the real registry.
+- **A coach is a graph plus a screen.** The graph is pure data in `packages/nodes/src/coaches.ts`. The logic lives in nodes, backed by pure, tested libs (`lib/reps.ts`, `lib/align.ts`, `lib/delivery.ts`, `lib/rppg.ts`). The React screen in `apps/web/src/coach/` sets the graph in the store and reads outputs with `useNodeValue(nodeId, port)`. Put counting and measuring logic in the lib, never in the screen, so rituals can reuse it.
+- **Schema change → migration.** Edit `apps/server/src/schema.ts`, run `make db-migration`, and commit the generated SQL in `apps/server/drizzle/`. The server migrates on start. Never edit a migration that has shipped; write a new one. `0000_baseline.sql` was hand-edited to `IF NOT EXISTS`, so databases created before migrations existed adopt the history.
 
 ## Gotchas
 
@@ -42,10 +47,13 @@ Every change is judged against three things:
 - **MediaPipe** `@mediapipe/tasks-vision@1.4.0` loads its wasm from the jsDelivr CDN and its models from storage.googleapis.com (`packages/nodes/src/lib/vision.ts`). The version string there must match `package.json`.
 - **troika-three-text has no types.** `packages/nodes/src/troika.d.ts` supplies them via a triple-slash reference in `fx-text.ts`, so consumers like `apps/web` see them too.
 - **Dev ports.** In dev the landing (:3000) rewrites `/api/*` to Hono (:8787), and the app's share links point at :3000 (`shareOrigin()` in `apps/web/src/lib/router.ts`). In production everything is one origin: Hono serves `/api` and `/app` and proxies the rest to Next (`LANDING_URL`).
-- **Disk space.** The owner's disk had about 6 GB free, so `services/gpu` (torch + weights, about 12 GB) has only been dependency-resolved (`uv lock`), never installed or run. Its F5-TTS and diffusers calls are unverified on real hardware. Docker was not available either, so `Dockerfile` and `docker-compose.yml` are untested.
+- **Disk space.** The owner's disk had about 6 GB free, so `services/gpu` (torch + weights, about 12 GB) has only been dependency-resolved (`uv lock`), never installed or run. Its F5-TTS and diffusers calls are unverified on real hardware, and so is the `gpu` Docker profile.
+- **Accuracy is synthetic-only.** Rep counting is tested on generated poses (`packages/nodes/src/testing/poses.ts`), and pulse on generated skin-colour signals. Neither has been checked against a real body; ask the owner before retuning thresholds.
+- **OG images need woff fonts.** `next/og` can't read woff2, so `apps/landing/lib/og-fonts.ts` reads Bricolage `.woff` from `@fontsource/bricolage-grotesque` at request time, relative to `process.cwd()` (apps/landing).
 
 ## Verifying a change
 
 - `make` lists the everyday commands. `make check` (tests + typecheck) must stay green.
 - To check visuals, drive the real app with `playwright-core` from the scratchpad (Chromium build 1208 is cached; use `playwright-core@1.58`), with the flags `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream --use-angle=swiftshader`. The fake camera shows a green test pattern. Software GL runs at about 2.5 fps, so give the particle intro 45 s or more.
+- **Feed coaches synthetic input.** In dev, `window.__singularity` exposes `engine` and `poses` (from `@singularity/nodes/testing`). `engine.pin(nodeId, port, value)` overrides a node's output (pass `undefined` to release it), for example `pin('pose', 'landmarks', poses.pushupPose(90, 0))` or `pin('stt', 'partial', 'good morning everyone')`.
 - To exercise the generation paths without GPU weights, run a mock sidecar on :8188 that echoes the JPEG back from `/image`, and start the server with `GPU_URL=http://127.0.0.1:8188`.

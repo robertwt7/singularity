@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
-import { BUILTIN_RITUALS } from '@singularity/nodes'
-import { loadRitual } from '../engine/rituals'
+import { BUILTIN_RITUALS, COACHES } from '@singularity/nodes'
 import { navigate } from '../lib/router'
 import { shareRitual } from '../lib/share'
 import { useStore } from '../store'
@@ -26,10 +25,7 @@ export function Dock() {
   const missing = useMissing()
   const [sharing, setSharing] = useState(false)
 
-  const pick = (s: string) => {
-    navigate({ kind: 'ritual', slug: s })
-    void loadRitual(s)
-  }
+  const pick = (s: string) => navigate({ kind: 'ritual', slug: s })
 
   return (
     <footer className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex flex-col gap-5 p-4 sm:p-6 lg:flex-row lg:items-end lg:justify-between">
@@ -63,6 +59,7 @@ export function Dock() {
           </button>
         ))}
         <span className="mx-1 h-6 w-px bg-line" />
+        <CoachMenu />
         <button className="btn" aria-pressed={editorOpen} onClick={() => set({ editorOpen: !editorOpen })}>
           Edit graph <span className="kbd">Tab</span>
         </button>
@@ -78,5 +75,42 @@ export function Dock() {
         </button>
       </nav>
     </footer>
+  )
+}
+
+/** The everyday coaches, one click away from any ritual. */
+function CoachMenu() {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="relative">
+      <button className="btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Coaches
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.ul
+            className="glass absolute bottom-12 right-0 w-72 rounded-[var(--radius-panel)] p-2"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+          >
+            {COACHES.map((c) => (
+              <li key={c.id}>
+                <button
+                  className="w-full rounded-xl px-3 py-2.5 text-left hover:bg-white/8"
+                  onClick={() => {
+                    setOpen(false)
+                    navigate({ kind: 'coach', coach: c.id })
+                  }}
+                >
+                  <span className="block font-semibold">{c.title}</span>
+                  <span className="block text-sm text-muted">{c.tagline}</span>
+                </button>
+              </li>
+            ))}
+          </motion.ul>
+        )}
+      </AnimatePresence>
+    </div>
   )
 }

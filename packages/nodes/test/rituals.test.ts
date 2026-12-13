@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { validateGraph } from '@singularity/core'
-import { BUILTIN_RITUALS, registry, BUILTIN_NODES } from '../src'
+import { EXERCISE_IDS } from '@singularity/core'
+import { BUILTIN_RITUALS, registry, BUILTIN_NODES, repCoachGraph, speakCoachGraph, pulseCoachGraph } from '../src'
 
 describe('built-in rituals', () => {
   for (const r of BUILTIN_RITUALS) {
@@ -18,5 +19,22 @@ describe('built-in nodes', () => {
 
   it('all have parseable default params', () => {
     for (const n of BUILTIN_NODES) expect(() => n.params.parse({}), n.type).not.toThrow()
+  })
+})
+
+describe('coach graphs', () => {
+  for (const exercise of EXERCISE_IDS)
+    for (const look of ['particles', 'mirror'] as const)
+      it(`rep coach: ${exercise} / ${look} is a valid graph`, () => {
+        expect(validateGraph(repCoachGraph({ exercise, look, facing: 'environment', light: true }), registry)).toEqual([])
+      })
+})
+
+describe('speaking coach graph', () => {
+  it('is a valid graph', () => {
+    expect(validateGraph(speakCoachGraph({ script: 'Hello there' }), registry)).toEqual([])
+  })
+  it('pulse coach is a valid graph', () => {
+    expect(validateGraph(pulseCoachGraph({ light: true }), registry)).toEqual([])
   })
 })

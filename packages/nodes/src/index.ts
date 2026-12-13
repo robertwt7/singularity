@@ -8,6 +8,9 @@ import { ShaderFx } from './nodes/fx-shader'
 import { Particles } from './nodes/fx-particles'
 import { Text3D } from './nodes/fx-text'
 import { Stage } from './nodes/output'
+import { Reps, Skeleton } from './nodes/fitness'
+import { Delivery } from './nodes/speech'
+import { Pulse } from './nodes/pulse'
 
 /**
  * Every built-in node. To add your own: write a file with `defineNode(...)` and add it here
@@ -15,11 +18,11 @@ import { Stage } from './nodes/output'
  */
 export const BUILTIN_NODES: NodeDef<any, any>[] = [
   Camera, Mic,
-  Hands, Face, Pose, Objects,
-  Reactive, SpeechToText,
+  Hands, Face, Pose, Objects, Reps, Pulse,
+  Reactive, SpeechToText, Delivery,
   ImageGen, Llm, Voice,
   Prompt, Keywords, Oscillator,
-  ShaderFx, Particles, Text3D,
+  ShaderFx, Particles, Text3D, Skeleton,
   Stage,
 ]
 
@@ -28,4 +31,9 @@ export const registry = createRegistry(BUILTIN_NODES)
 export * from './values'
 export * from './services'
 export * from './rituals'
+export * from './coaches'
 export { frameToWorld, coverScale } from './lib/fit'
+export { CUES, type CueId, type RepSnapshot, type Strictness } from './lib/reps'
+export { words as scriptWords } from './lib/align'
+export { countFillers, type DeliverySnapshot } from './lib/delivery'
+export { QUALITY_THRESHOLD, type PulseEstimate } from './lib/rppg'

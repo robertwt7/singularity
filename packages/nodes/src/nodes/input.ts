@@ -6,7 +6,7 @@ import type { AudioValue, FrameValue } from '../values'
 
 const RES = { '480p': [640, 480], '720p': [1280, 720], '1080p': [1920, 1080] } as const
 
-export const Camera = defineNode<{ mirror: boolean; resolution: keyof typeof RES }, AppServices>({
+export const Camera = defineNode<{ mirror: boolean; resolution: keyof typeof RES; facing: 'user' | 'environment' }, AppServices>({
   type: 'input.camera',
   title: 'Camera',
   category: 'input',
@@ -15,10 +15,11 @@ export const Camera = defineNode<{ mirror: boolean; resolution: keyof typeof RES
   params: z.object({
     mirror: z.boolean().default(true).describe('Mirror (selfie view)'),
     resolution: z.enum(['480p', '720p', '1080p']).default('720p').describe('Resolution'),
+    facing: z.enum(['user', 'environment']).default('user').describe('Camera (front / back)'),
   }),
   async setup(ctx) {
     const [width, height] = RES[ctx.params.resolution]
-    const stream = await ctx.services.media.camera({ width, height })
+    const stream = await ctx.services.media.camera({ width, height, facing: ctx.params.facing })
     const video = document.createElement('video')
     video.playsInline = true
     video.muted = true
@@ -26,7 +27,7 @@ export const Camera = defineNode<{ mirror: boolean; resolution: keyof typeof RES
     await video.play()
     const texture = new THREE.VideoTexture(video)
     texture.colorSpace = THREE.SRGBColorSpace
-    const value: FrameValue = { kind: 'video', source: video, texture, width: video.videoWidth, height: video.videoHeight, mirrored: ctx.params.mirror, frame: 0 }
+    const value: FrameValue = { kind: 'video', source: video, texture, width: video.videoWidth, height: video.videoHeight, mirrored: ctx.params.mirror && ctx.params.facing === 'user', frame: 0 }
     ctx.state.value = value
     ctx.state.video = video
     ctx.state.lastTime = -1
@@ -41,8 +42,9 @@ export const Camera = defineNode<{ mirror: boolean; resolution: keyof typeof RES
     }
   },
   onParams(ctx, params) {
-    if (params.resolution !== ctx.params.resolution) return false
-    if (ctx.state.value) ctx.state.value.mirrored = params.mirror
+    if (params.resolution !== ctx.params.resolution || params.facing !== ctx.params.facing) return false
+    // The back camera is never mirrored: what you see is what is in front of you.
+    if (ctx.state.value) ctx.state.value.mirrored = params.mirror && params.facing === 'user'
   },
   tick(ctx) {
     const video = ctx.state.video as HTMLVideoElement

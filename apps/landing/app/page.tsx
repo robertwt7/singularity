@@ -1,6 +1,7 @@
 import { APP_URL, listRituals } from '@/lib/api'
 import { FieldTeaser } from '@/components/FieldTeaser'
 import { RitualRow } from '@/components/RitualRow'
+import { COACHES } from '@singularity/nodes/coaches'
 
 export const revalidate = 60
 
@@ -69,6 +70,21 @@ export default async function Home() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pt-24 sm:px-10">
+        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Use it every day</h2>
+        <p className="mt-3 max-w-[38rem] text-muted">Three coaches built from the same nodes. Open one on your phone or laptop; nothing to install.</p>
+        <div className="mt-10 grid gap-x-10 gap-y-12 border-t border-line pt-10 md:grid-cols-3">
+          {COACHES.map((c) => (
+            <a key={c.id} href={`${APP_URL}/coach/${c.id}`} className="group block">
+              <h3 className="display text-[clamp(2.2rem,4.4vw,3.4rem)] transition-colors group-hover:text-aura">{c.title}</h3>
+              <p className="mt-3 text-lg font-semibold">{c.tagline}</p>
+              <p className="condensed mt-2 text-base text-text/75">{c.description}</p>
+              <p className="mt-4 text-sm text-muted underline decoration-line underline-offset-4 group-hover:decoration-aura">Open {c.title}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 pt-28 sm:px-10">
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Start from a ritual</h2>
         <p className="mt-3 max-w-[38rem] text-muted">Each one is a small graph of nodes you can open, rewire and save as your own.</p>
         <div className="mt-10 border-b border-line">

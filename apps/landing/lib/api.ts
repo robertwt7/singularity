@@ -70,3 +70,21 @@ export function hueOf(slug: string) {
   for (const c of slug) h = (h * 31 + c.charCodeAt(0)) % 360
   return h
 }
+
+export interface Challenge {
+  slug: string
+  exercise: string
+  target: number
+  name: string
+  createdAt: number
+  attempts: { name: string; count: number; formScore: number | null; beat: boolean; createdAt: number }[]
+}
+
+export async function getChallenge(slug: string): Promise<Challenge | null> {
+  try {
+    const res = await fetch(`${API}/api/challenges/${encodeURIComponent(slug)}`, { next: { revalidate: 20 } })
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}

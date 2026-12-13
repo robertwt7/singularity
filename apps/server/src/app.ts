@@ -18,6 +18,7 @@ import { GpuHealth, localProvider } from './providers/local'
 import { falProvider } from './providers/fal'
 import { ProviderError, type Provider } from './providers/types'
 import { ritualRoutes, seedRituals } from './routes/rituals'
+import { challengeRoutes, sessionRoutes } from './routes/coach'
 import { llmRoutes } from './routes/llm'
 
 const voiceId = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 16)
@@ -86,6 +87,8 @@ export function createApp({ config, db, providerFor }: AppDeps) {
   })
 
   app.route('/api/rituals', ritualRoutes(db, limiter, ipOf))
+  app.route('/api/sessions', sessionRoutes(db, limiter, ipOf))
+  app.route('/api/challenges', challengeRoutes(db, limiter, ipOf))
 
   app.post('/api/gen/image', async (c) => {
     const provider = providerOr('image', accessFor(c))

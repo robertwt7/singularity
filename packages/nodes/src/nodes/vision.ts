@@ -5,8 +5,9 @@ import type { AppServices } from '../services'
 import { createTask, frameGate, mirrorX, MODEL_URLS } from '../lib/vision'
 import { isFrame, type Attractor, type Detection, type FrameValue, type LandmarksValue, type Point3 } from '../values'
 
-type Landmark = { x: number; y: number; z: number }
-const toDisplay = (pts: Landmark[], mirrored: boolean): Point3[] => pts.map((p) => ({ x: mirrorX(p.x, mirrored), y: p.y, z: p.z }))
+type Landmark = { x: number; y: number; z: number; visibility?: number }
+const toDisplay = (pts: Landmark[], mirrored: boolean): Point3[] =>
+  pts.map((p) => ({ x: mirrorX(p.x, mirrored), y: p.y, z: p.z, v: p.visibility }))
 const avg = (pts: Point3[], idx: number[]) => {
   let x = 0, y = 0
   for (const i of idx) { x += pts[i].x; y += pts[i].y }
@@ -62,13 +63,39 @@ export const Hands = defineNode<{ maxHands: number }, AppServices>({
   },
 })
 
+/**
+ * 1 when the head and eyes point at the camera, falling to 0 as either turns away.
+ * Head yaw/pitch come from the nose against the face outline; eye direction from blendshapes.
+ */
+function gazeScore(p: Point3[], shape: (name: string) => number, aspect: number) {
+  const nose = p[1], left = p[234], right = p[454], top = p[10], chin = p[152]
+  const width = Math.abs(right.x - left.x) * aspect || 1e-6
+  const height = Math.abs(chin.y - top.y) || 1e-6
+  const yaw = ((nose.x - (left.x + right.x) / 2) * aspect) / width
+  const pitch = (nose.y - (top.y + chin.y) / 2) / height - 0.08 // the nose tip sits a little below centre
+  const eyes = Math.max(
+    shape('eyeLookOutLeft'), shape('eyeLookOutRight'),
+    shape('eyeLookInLeft'), shape('eyeLookInRight'),
+    shape('eyeLookUpLeft'), shape('eyeLookUpRight'),
+    shape('eyeLookDownLeft') * 0.7, shape('eyeLookDownRight') * 0.7,
+  )
+  const off = Math.abs(yaw) * 3.2 + Math.abs(pitch) * 2.4 + Math.max(0, eyes - 0.25) * 1.6
+  return Math.max(0, Math.min(1, 1 - off))
+}
+
 export const Face = defineNode<Record<string, never>, AppServices>({
   type: 'vision.face',
   title: 'Face',
   category: 'vision',
-  description: '478 face landmarks and expressions: mouth open, smile, blink.',
+  description: '478 face landmarks and expressions: mouth open, smile, blink, and whether you are looking at the camera.',
   inputs: { video: { type: 'video' } },
-  outputs: { landmarks: { type: 'landmarks' }, mouth: { type: 'number' }, smile: { type: 'number' }, blink: { type: 'number' } },
+  outputs: {
+    landmarks: { type: 'landmarks' },
+    mouth: { type: 'number' },
+    smile: { type: 'number' },
+    blink: { type: 'number' },
+    gaze: { type: 'number', label: 'gaze (1 = looking at the lens)' },
+  },
   params: z.object({}),
   async setup(ctx) {
     ctx.state.task = await createTask((fs, delegate) =>
@@ -89,7 +116,8 @@ export const Face = defineNode<Record<string, never>, AppServices>({
     ctx.state.mouth += (mouth - ctx.state.mouth) * 0.5
     const points = res.faceLandmarks.map((l) => toDisplay(l, video.mirrored))
     const attractors: Attractor[] = points.map((pts) => ({ x: pts[13].x, y: pts[13].y, mode: 0, strength: ctx.state.mouth * 2 }))
-    ctx.emit('landmarks', { kind: 'face', points, attractors } satisfies LandmarksValue)
+    ctx.emit('landmarks', { kind: 'face', points, attractors, aspect: video.width / video.height } satisfies LandmarksValue)
+    ctx.emit('gaze', points[0] ? gazeScore(points[0], s, video.width / video.height) : null)
     ctx.emit('mouth', ctx.state.mouth)
     ctx.emit('smile', (s('mouthSmileLeft') + s('mouthSmileRight')) / 2)
     ctx.emit('blink', (s('eyeBlinkLeft') + s('eyeBlinkRight')) / 2)
@@ -121,7 +149,7 @@ export const Pose = defineNode<Record<string, never>, AppServices>({
     const res = (ctx.state.task as PoseLandmarker).detectForVideo(video.source as HTMLVideoElement, ts)
     const points = res.landmarks.map((l) => toDisplay(l, video.mirrored))
     const attractors: Attractor[] = points.flatMap((pts) => [15, 16].map((i) => ({ x: pts[i].x, y: pts[i].y, mode: 0 as const, strength: 1.2 })))
-    ctx.emit('landmarks', { kind: 'pose', points, attractors } satisfies LandmarksValue)
+    ctx.emit('landmarks', { kind: 'pose', points, attractors, aspect: video.width / video.height } satisfies LandmarksValue)
   },
   dispose(ctx) {
     ctx.state.task?.close()

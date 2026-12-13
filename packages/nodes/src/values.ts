@@ -16,6 +16,8 @@ export interface Point3 {
   x: number
   y: number
   z: number
+  /** Landmark visibility 0..1, when the model reports it (pose). */
+  v?: number
 }
 
 /** A force applied to particles. Coordinates are display-space (mirroring applied), 0..1, y down. */
@@ -32,6 +34,8 @@ export interface LandmarksValue {
   /** Display-space normalized points, one array per detected subject. */
   points: Point3[][]
   attractors: Attractor[]
+  /** Width/height of the frame the points were measured in; needed for true angles. */
+  aspect?: number
 }
 
 export interface Detection {

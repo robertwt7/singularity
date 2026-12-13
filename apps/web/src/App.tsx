@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { Scene } from './scene/Scene'
 import { engine } from './engine/engine'
 import { IDLE_GRAPH, loadRitual } from './engine/rituals'
-import { parseRoute } from './lib/router'
+import { parseRoute, ROUTE_EVENT, type Route } from './lib/router'
+import { CoachShell } from './coach/CoachShell'
 import { useStore } from './store'
 import { Gate } from './ui/Gate'
 import { Hud } from './ui/Hud'
@@ -17,19 +18,28 @@ export function App() {
   const started = useStore((s) => s.started)
   const editorOpen = useStore((s) => s.editorOpen)
   const graph = useStore((s) => s.graph)
+  const [route, setRoute] = useState<Route>(parseRoute)
+  const coach = route.kind === 'coach' || route.kind === 'challenge' ? route : null
 
   useEffect(() => {
     void engine.refreshCaps()
-    const route = parseRoute()
-    void loadRitual(route.kind === 'new' ? 'new' : route.slug)
     engine.apply(IDLE_GRAPH, true)
-    const onPop = () => {
-      const r = parseRoute()
-      void loadRitual(r.kind === 'new' ? 'new' : r.slug)
+    const onRoute = () => setRoute(parseRoute())
+    window.addEventListener('popstate', onRoute)
+    window.addEventListener(ROUTE_EVENT, onRoute)
+    return () => {
+      window.removeEventListener('popstate', onRoute)
+      window.removeEventListener(ROUTE_EVENT, onRoute)
     }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
   }, [])
+
+  // Rituals load their graph here; coach screens set their own.
+  useEffect(() => {
+    // (Sharing navigates to the slug it just saved; that graph is already loaded.)
+    if (route.kind === 'ritual') useStore.getState().slug !== route.slug && void loadRitual(route.slug)
+    else if (route.kind === 'new') void loadRitual('new')
+    else useStore.getState().set({ editorOpen: false })
+  }, [route.kind === 'ritual' ? route.slug : route.kind])
 
   // Live graph edits flow straight into the runtime.
   useEffect(() => {
@@ -53,9 +63,15 @@ export function App() {
   return (
     <>
       <Scene />
-      {started && <Hud />}
-      <AnimatePresence>{!started && <Gate key="gate" />}</AnimatePresence>
-      {started && <Dock />}
+      {coach ? (
+        <CoachShell route={coach} />
+      ) : (
+        <>
+          {started && <Hud />}
+          <AnimatePresence>{!started && <Gate key="gate" />}</AnimatePresence>
+          {started && <Dock />}
+        </>
+      )}
       <AnimatePresence>{editorOpen && <Editor key="editor" />}</AnimatePresence>
       <Settings />
       <VoiceConsent />

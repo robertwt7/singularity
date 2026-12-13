@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-.PHONY: help install env dev app gpu gpu-setup bench build prod start test typecheck check docker docker-gpu clean
+.PHONY: help install env dev app gpu gpu-setup bench build prod start test typecheck check db-migration db-studio db-backup docker docker-gpu clean
 
 help: ## List commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  \033[36mmake %-11s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -43,6 +43,15 @@ typecheck: ## Typecheck every package
 	pnpm typecheck
 
 check: test typecheck ## Tests + typecheck
+
+db-migration: ## Generate a SQL migration from changes to apps/server/src/schema.ts (applied on next start)
+	pnpm --filter @singularity/server db:generate
+
+db-studio: ## Browse the SQLite database in drizzle studio
+	pnpm --filter @singularity/server db:studio
+
+db-backup: ## Snapshot the dev database to data/backup-<timestamp>.db
+	@mkdir -p data && sqlite3 apps/server/data/singularity.db ".backup data/backup-$$(date +%Y%m%d-%H%M%S).db" && ls -t data/backup-*.db | head -1
 
 docker: ## Run in Docker (cloud providers via keys) on :8787
 	docker compose up --build
