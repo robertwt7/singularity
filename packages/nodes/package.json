@@ -6,7 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./rituals": "./src/rituals.ts",
-    "./testing": "./src/testing/poses.ts",
+    "./testing": "./src/testing/index.ts",
     "./coaches": "./src/coaches.ts"
   },
   "scripts": {

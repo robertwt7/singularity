@@ -13,13 +13,16 @@ Open it and your webcam dissolves into 262,144 GPU particles that you push aroun
 
 ## Coaches: the everyday part
 
-Three full-screen tools built from the same nodes. They need no keys, and no video leaves the browser.
+Six full-screen tools built from the same nodes. They need no keys, and no video leaves the browser.
 
 | Coach | What it does | Link |
 |---|---|---|
 | **Rep Coach** | Counts push-ups, squats and jumping jacks, and times planks. It checks your form ("Go lower", "Hips sagging") and calls your count out loud. Half reps don't count. **Challenge a friend** makes a link with a leaderboard. | `/app/coach/reps` |
-| **Speaking Coach** | A teleprompter that follows your voice, with live pace, filler words, long pauses and eye contact. With Claude it drafts your script and suggests a tighter version, which it can read back in your own cloned voice. | `/app/coach/speak` |
+| **Speaking Coach** | A teleprompter that follows your voice, with live pace, filler words, long pauses and eye contact. Comes with 28 scripts (warm-ups, everyday, work, big moments, public-domain famous speeches), a script of the day and 40 practice questions. With Claude it drafts your script and suggests a tighter version, which it can read back in your own cloned voice. | `/app/coach/speak` |
 | **Pulse** | Reads your heart rate from tiny colour changes in your face (remote PPG), lets the particles beat with it, and walks you through box or 4-7-8 breathing, then measures again. Not a medical device. | `/app/coach/pulse` |
+| **Desk Guardian** | Calibrates to how you sit, then nudges you when you lean in, slouch or tilt your head and when you stop blinking. Runs a focus timer that pauses when you leave, and 20-20-20 eye breaks that only count down while you actually look away. Pops out into an always-on-top window (Chrome, Edge). | `/app/coach/desk` |
+| **Live Translator** | Subtitles in another language floating beside your face as you talk, or a face-to-face conversation mode for a phone on the table. Uses Chrome's built-in on-device translator (19 languages); without it, Claude translates finished sentences if a key is set. | `/app/coach/translate` |
+| **Hands-free** | Gesture control: swipe the air to turn recipe steps or PDF slides, pinch to start a kitchen timer, hold up a palm to hear a step again, point for a laser pointer. Six built-in recipes or paste your own; PDFs never leave the browser. | `/app/coach/hands` |
 
 History, personal bests and day streaks are kept per browser. On a phone the camera needs HTTPS, so use a deploy or a tunnel; plain `localhost` only works on the same machine.
 

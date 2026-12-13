@@ -11,7 +11,7 @@ const name = z.string().trim().min(1).max(24)
 const exercise = z.enum(EXERCISE_IDS as [string, ...string[]])
 
 const sessionSchema = z.object({
-  kind: z.enum(['reps', 'speech', 'pulse']),
+  kind: z.enum(['reps', 'speech', 'pulse', 'desk', 'translate', 'hands']),
   detail: z.string().max(40).default(''),
   value: z.number().int().min(0).max(1_000_000),
   score: z.number().int().min(0).max(100).nullable().optional(),

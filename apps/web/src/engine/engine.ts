@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Runtime, type Graph } from '@singularity/core'
-import { registry, type AppServices, type Capabilities, type FrameValue } from '@singularity/nodes'
+import { findLanguage, registry, type AppServices, type Capabilities, type FrameValue, type TranslateVia } from '@singularity/nodes'
 import { useStore } from '../store'
 import { clientId, loadKeys } from '../lib/keys'
 
@@ -28,6 +28,9 @@ class Engine {
   private ctx: AudioContext | null = null
   private auraCanvas = document.createElement('canvas')
   private auraAt = 0
+  private mainTickAt = -Infinity
+  private tickListeners = new Set<(time: number, dt: number) => void>()
+  private translators = new Map<string, Promise<TranslatorInstance | null>>()
   readonly services: AppServices
 
   constructor() {
@@ -92,8 +95,55 @@ class Engine {
             useStore.getState().set({ voiceRequest: resolve })
           }),
       },
+      translate: {
+        prepare: (from, to, onProgress) => this.prepareTranslation(from, to, onProgress),
+        translate: (text, from, to) => this.translate(text, from, to),
+      },
     }
     this.runtime = this.createRuntime()
+  }
+
+  /** The browser's own translator for a pair, created once (downloading its model if needed). */
+  private deviceTranslator(from: string, to: string, onProgress?: (p: number) => void) {
+    const key = `${from}>${to}`
+    let t = this.translators.get(key)
+    if (!t) {
+      t = (async () => {
+        if (typeof Translator === 'undefined') return null
+        const availability = await Translator.availability({ sourceLanguage: from, targetLanguage: to }).catch(() => 'unavailable' as const)
+        if (availability === 'unavailable') return null
+        return Translator.create({
+          sourceLanguage: from,
+          targetLanguage: to,
+          monitor: (m) => m.addEventListener('downloadprogress', (e) => onProgress?.(e.total ? e.loaded / e.total : e.loaded)),
+        }).catch(() => null)
+      })()
+      this.translators.set(key, t)
+      // A failed create (say, no click to allow a download) can be retried later.
+      void t.then((r) => r || this.translators.delete(key))
+    }
+    return t
+  }
+
+  private async prepareTranslation(from: string, to: string, onProgress?: (p: number) => void): Promise<TranslateVia> {
+    if (await this.deviceTranslator(from, to, onProgress)) return 'device'
+    if (!useStore.getState().caps) await this.refreshCaps()
+    return useStore.getState().caps?.llm ? 'claude' : 'none'
+  }
+
+  private async translate(text: string, from: string, to: string) {
+    const device = await this.deviceTranslator(from, to)
+    if (device) return device.translate(text)
+    const res = await this.services.api.fetch('/api/llm', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        system: `You translate speech from ${findLanguage(from).name} to ${findLanguage(to).name}. The text comes from speech recognition and may have small errors; translate what was meant. Reply with the translation only: no quotes, notes or alternatives.`,
+        prompt: text,
+      }),
+    })
+    if (!res.ok) throw new Error(res.status === 402 ? 'Translation needs a Claude key here.' : 'Translation failed')
+    return (await res.text()).trim()
   }
 
   private createRuntime() {
@@ -153,12 +203,48 @@ class Engine {
     await this.runtime.apply(graph)
   }
 
-  tick(time: number, dt: number) {
+  /** `background` ticks come from keepTicking(), every other one from the scene's frame loop. */
+  tick(time: number, dt: number, background = false) {
+    if (!background) this.mainTickAt = performance.now()
     this.runtime.tick(time, dt)
+    for (const fn of this.tickListeners) fn(time, dt)
     if (time - this.auraAt > 500) {
       this.auraAt = time
       this.sampleAura()
     }
+  }
+
+  /** Called after every tick, from whichever loop is driving: for screen logic that must keep running in a hidden tab. */
+  onTick(fn: (time: number, dt: number) => void) {
+    this.tickListeners.add(fn)
+    return () => void this.tickListeners.delete(fn)
+  }
+
+  /**
+   * Keeps nodes ticking while this tab is hidden, when the scene's requestAnimationFrame stops.
+   * Pass a visible window (a Document Picture-in-Picture window) to tick from its animation frames;
+   * otherwise a timer is used, which browsers slow to about once a second in background tabs.
+   * Ticks only while the main loop is idle, at `fps`. Returns a stop function.
+   */
+  keepTicking(win: Window | null, fps = 5) {
+    let last = performance.now()
+    const step = () => {
+      const now = performance.now()
+      if (now - this.mainTickAt < 300 || now - last < 1000 / fps - 2) return
+      this.tick(now, now - last, true)
+      last = now
+    }
+    if (win) {
+      let raf = 0
+      const loop = () => {
+        raf = win.requestAnimationFrame(loop)
+        step()
+      }
+      raf = win.requestAnimationFrame(loop)
+      return () => win.cancelAnimationFrame(raf)
+    }
+    const id = setInterval(step, 1000 / fps)
+    return () => clearInterval(id)
   }
 
   action(nodeId: string, actionId: string) {

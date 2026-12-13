@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import { Scene } from './scene/Scene'
 import { engine } from './engine/engine'
@@ -12,7 +12,9 @@ import { Dock } from './ui/Dock'
 import { Settings } from './ui/Settings'
 import { VoiceConsent } from './ui/VoiceConsent'
 import { Toasts } from './ui/Toasts'
-import { Editor } from './editor/Editor'
+
+// The node editor (React Flow) is only for people who open it; keep it out of the first load.
+const Editor = lazy(() => import('./editor/Editor').then((m) => ({ default: m.Editor })))
 
 export function App() {
   const started = useStore((s) => s.started)
@@ -72,7 +74,9 @@ export function App() {
           {started && <Dock />}
         </>
       )}
-      <AnimatePresence>{editorOpen && <Editor key="editor" />}</AnimatePresence>
+      <Suspense fallback={null}>
+        <AnimatePresence>{editorOpen && <Editor key="editor" />}</AnimatePresence>
+      </Suspense>
       <Settings />
       <VoiceConsent />
       <Toasts />

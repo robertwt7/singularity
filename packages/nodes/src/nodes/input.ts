@@ -35,6 +35,7 @@ export const Camera = defineNode<{ mirror: boolean; resolution: keyof typeof RES
       ctx.state.rvfc = true
       const onFrame = () => {
         if (ctx.signal.aborted) return
+        ctx.state.rvfcAt = performance.now()
         value.frame++
         video.requestVideoFrameCallback(onFrame)
       }
@@ -50,10 +51,14 @@ export const Camera = defineNode<{ mirror: boolean; resolution: keyof typeof RES
     const video = ctx.state.video as HTMLVideoElement
     const value = ctx.state.value as FrameValue
     if (!video || video.readyState < 2) return
-    if (!ctx.state.rvfc && video.currentTime !== ctx.state.lastTime) {
+    // A hidden tab stops video frame callbacks; fall back to watching currentTime so vision keeps
+    // running when something else drives the tick (Desk Guardian's pop-out window).
+    const callbacksStale = !ctx.state.rvfc || performance.now() - ((ctx.state.rvfcAt as number) ?? 0) > 250
+    if (callbacksStale && video.currentTime !== ctx.state.lastTime) {
       ctx.state.lastTime = video.currentTime
       value.frame++
     }
+    if (video.paused && !ctx.signal.aborted) void video.play().catch(() => {})
     value.width = video.videoWidth
     value.height = video.videoHeight
     ctx.emit('video', value)

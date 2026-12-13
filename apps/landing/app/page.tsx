@@ -14,9 +14,9 @@ const USES: Record<string, string> = {
 
 const FAMILIES = [
   { name: 'Inputs', color: 'var(--color-cat-input)', what: 'Camera, microphone' },
-  { name: 'Vision', color: 'var(--color-cat-vision)', what: 'Hands and gestures, 478-point face mesh, body pose, objects' },
+  { name: 'Vision', color: 'var(--color-cat-vision)', what: 'Hands and gesture commands, 478-point face mesh, posture, heart rate, body pose, objects' },
   { name: 'Sound', color: 'var(--color-cat-audio)', what: 'Beat and level detection, speech to text' },
-  { name: 'Generative AI', color: 'var(--color-cat-ai)', what: 'Real-time image generation, Claude, voice cloning' },
+  { name: 'Generative AI', color: 'var(--color-cat-ai)', what: 'Real-time image generation, Claude, voice cloning, on-device translation' },
   { name: 'Logic', color: 'var(--color-cat-transform)', what: 'Prompt templates, keyword triggers, slow waves' },
   { name: 'Visuals', color: 'var(--color-cat-fx)', what: '262k GPU particles, shader looks, 3D text and AR labels' },
 ]
@@ -71,7 +71,7 @@ export default async function Home() {
 
       <section className="mx-auto max-w-6xl px-5 pt-24 sm:px-10">
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Use it every day</h2>
-        <p className="mt-3 max-w-[38rem] text-muted">Three coaches built from the same nodes. Open one on your phone or laptop; nothing to install.</p>
+        <p className="mt-3 max-w-[38rem] text-muted">Six everyday tools built from the same nodes. Open one on your phone or laptop; nothing to install, and your camera never leaves your device.</p>
         <div className="mt-10 grid gap-x-10 gap-y-12 border-t border-line pt-10 md:grid-cols-3">
           {COACHES.map((c) => (
             <a key={c.id} href={`${APP_URL}/coach/${c.id}`} className="group block">

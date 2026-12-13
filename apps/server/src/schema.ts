@@ -34,7 +34,7 @@ export const sessions = sqliteTable(
   {
     id: integer('id').primaryKey({ autoIncrement: true }),
     clientId: text('client_id').notNull(),
-    kind: text('kind', { enum: ['reps', 'speech', 'pulse'] }).notNull(),
+    kind: text('kind', { enum: ['reps', 'speech', 'pulse', 'desk', 'translate', 'hands'] }).notNull(),
     /** What was done: the exercise, the speech mode, the breathing pattern. */
     detail: text('detail').notNull().default(''),
     /** The headline number: reps, seconds held, words per minute, bpm. */

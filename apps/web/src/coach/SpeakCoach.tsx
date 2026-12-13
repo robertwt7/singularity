@@ -1,11 +1,27 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { countFillers, scriptWords, speakCoachGraph, type DeliverySnapshot } from '@singularity/nodes'
+import {
+  countFillers,
+  findScript,
+  QUESTION_GROUPS,
+  QUESTIONS,
+  readingSeconds,
+  SCRIPT_GROUPS,
+  SCRIPTS,
+  scriptOfTheDay,
+  scriptWords,
+  speakCoachGraph,
+  type DeliverySnapshot,
+  type QuestionGroup,
+  type Script,
+  type ScriptGroup,
+} from '@singularity/nodes'
 import { engine } from '../engine/engine'
 import { useStore } from '../store'
 import { askClaude, listSessions, saveSession, type Session } from './api'
 import { CoachTopBar, Segmented, formatTime } from './CoachLayout'
 import { History } from './History'
+import { Modal } from '../ui/Modal'
 import { speechRecognition, useNodeValue, useWakeLock } from './hooks'
 import { speakInMyVoice } from './voice'
 
@@ -14,24 +30,24 @@ type Mode = 'script' | 'question'
 type Stats = DeliverySnapshot & { cursor: number }
 
 const SCRIPT_KEY = 'singularity.speak.script'
+const PICK_KEY = 'singularity.speak.pick'
 const MODE_KEY = 'singularity.speak.mode'
+const QGROUP_KEY = 'singularity.speak.questions'
 const PACE = { low: 120, high: 165 }
 const AUTO_WPM = 145
+const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard'] as const
 
-const QUESTIONS = [
-  'Tell me about yourself in under a minute.',
-  'Describe a project you are proud of and what you did on it.',
-  'Tell me about a time you disagreed with someone at work. What happened?',
-  'What is something you changed your mind about recently?',
-  'Pitch your product or idea to someone who has never heard of it.',
-  'Explain what you do to a smart twelve-year-old.',
-  'Tell me about a mistake you made and what you learned from it.',
-  'Why do you want this job?',
-  'Give a toast at your best friend’s wedding.',
-  'Convince me to read your favourite book.',
-]
+/** A library script id, or 'own' for the visitor's pasted text. Older visitors with pasted text keep it. */
+function initialPick() {
+  const stored = localStorage.getItem(PICK_KEY)
+  if (stored === 'own' || (stored && findScript(stored))) return stored
+  return localStorage.getItem(SCRIPT_KEY) ? 'own' : scriptOfTheDay().id
+}
 
-const SAMPLE = `Good morning everyone. Today I want to make the case for moving our team to a four day week. For the last three months we ran a quiet experiment with six volunteers. They shipped the same amount of work, they took fewer sick days, and every one of them asked to keep going. So here is my proposal: starting next quarter, we try it with the whole team for eight weeks, we measure the same numbers, and we decide together whether to keep it.`
+const randomQuestion = (group: QuestionGroup, not?: string) => {
+  const list = QUESTIONS[group].filter((q) => q !== not)
+  return list[Math.floor(Math.random() * list.length)]
+}
 
 const isLight = () => matchMedia('(pointer: coarse)').matches
 
@@ -57,12 +73,25 @@ export function SpeakCoach() {
     localStorage.setItem(MODE_KEY, m)
     setModeState(m)
   }
-  const [script, setScriptState] = useState(() => localStorage.getItem(SCRIPT_KEY) ?? SAMPLE)
-  const setScript = (s: string) => {
-    localStorage.setItem(SCRIPT_KEY, s)
-    setScriptState(s)
+  const [pick, setPickState] = useState(initialPick)
+  const setPick = (id: string) => {
+    localStorage.setItem(PICK_KEY, id)
+    setPickState(id)
   }
-  const [question, setQuestion] = useState(() => QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)])
+  const [ownText, setOwnTextState] = useState(() => localStorage.getItem(SCRIPT_KEY) ?? '')
+  const setOwnText = (s: string) => {
+    localStorage.setItem(SCRIPT_KEY, s)
+    setOwnTextState(s)
+  }
+  const chosen = pick === 'own' ? null : (findScript(pick) ?? scriptOfTheDay())
+  const script = chosen ? chosen.text : ownText
+  const [questionGroup, setQuestionGroupState] = useState<QuestionGroup>(() => (localStorage.getItem(QGROUP_KEY) as QuestionGroup) || 'interview')
+  const [question, setQuestion] = useState(() => randomQuestion(questionGroup))
+  const setQuestionGroup = (g: QuestionGroup) => {
+    localStorage.setItem(QGROUP_KEY, g)
+    setQuestionGroupState(g)
+    setQuestion(randomQuestion(g))
+  }
   const [phase, setPhase] = useState<Phase>('setup')
   const [result, setResult] = useState<(Stats & { durationMs: number }) | null>(null)
   const [history, setHistory] = useState<Session[]>([])
@@ -116,7 +145,14 @@ export function SpeakCoach() {
         value: s.wpm,
         score: deliveryScore(s),
         durationMs: Math.round(durationMs),
-        data: { words: s.words, fillers: s.fillers, fillerCounts: s.fillerCounts, pauses: s.pauses, eyeContact: s.eyeContact },
+        data: {
+          words: s.words,
+          fillers: s.fillers,
+          fillerCounts: s.fillerCounts,
+          pauses: s.pauses,
+          eyeContact: s.eyeContact,
+          ...(mode === 'script' && chosen ? { scriptId: chosen.id } : {}),
+        },
       }).then(() => listSessions('speech').then(setHistory))
     }
   }
@@ -136,10 +172,15 @@ export function SpeakCoach() {
             key="setup"
             mode={mode}
             setMode={setMode}
-            script={script}
-            setScript={setScript}
+            pick={pick}
+            setPick={setPick}
+            ownText={ownText}
+            setOwnText={setOwnText}
+            history={history}
             question={question}
-            nextQuestion={() => setQuestion(QUESTIONS[(QUESTIONS.indexOf(question) + 1) % QUESTIONS.length])}
+            questionGroup={questionGroup}
+            setQuestionGroup={setQuestionGroup}
+            nextQuestion={() => setQuestion(randomQuestion(questionGroup, question))}
             canListen={canListen}
             started={started}
             error={error}
@@ -167,9 +208,14 @@ export function SpeakCoach() {
 function Setup(props: {
   mode: Mode
   setMode: (m: Mode) => void
-  script: string
-  setScript: (s: string) => void
+  pick: string
+  setPick: (id: string) => void
+  ownText: string
+  setOwnText: (s: string) => void
+  history: Session[]
   question: string
+  questionGroup: QuestionGroup
+  setQuestionGroup: (g: QuestionGroup) => void
   nextQuestion: () => void
   canListen: boolean
   started: boolean
@@ -179,7 +225,18 @@ function Setup(props: {
   const caps = useStore((s) => s.caps)
   const [topic, setTopic] = useState('')
   const [drafting, setDrafting] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const toast = useStore((s) => s.toast)
+  const today = useMemo(() => scriptOfTheDay(), [])
+  const chosen = props.pick === 'own' ? null : (findScript(props.pick) ?? today)
+  const timesRead = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const s of props.history) {
+      const id = s.data?.scriptId
+      if (typeof id === 'string') counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+    return counts
+  }, [props.history])
 
   const draft = async () => {
     if (!topic.trim()) return
@@ -187,13 +244,14 @@ function Setup(props: {
     const text = await askClaude(
       `Write a script I will read aloud, about: ${topic.trim()}`,
       'You write short spoken scripts for someone practising public speaking. 120 to 180 words. Plain sentences only: no headings, no markdown, no stage directions, no lists. Natural, confident, conversational.',
-      (t) => props.setScript(t),
+      (t) => props.setOwnText(t),
     )
     setDrafting(false)
     if (text === null) toast('Drafting needs an Anthropic key. Add one under Keys.', 'warn')
   }
 
-  const wordCount = scriptWords(props.script).length
+  const text = chosen ? chosen.text : props.ownText
+  const wordCount = scriptWords(text).length
 
   return (
     <motion.section
@@ -221,31 +279,66 @@ function Setup(props: {
         </div>
 
         {props.mode === 'script' ? (
-          <div className="mt-4">
-            <textarea
-              className="field min-h-[11rem] text-base leading-relaxed"
-              value={props.script}
-              onChange={(e) => props.setScript(e.target.value)}
-              aria-label="Your script"
-              placeholder="Paste what you want to say."
-            />
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
-              <span>
-                {wordCount} words, about {formatTime((wordCount / AUTO_WPM) * 60_000)} at a steady pace.
+          <div className="mt-5">
+            <button
+              className="glass group block w-full rounded-[var(--radius-panel)] p-4 text-left transition hover:border-[color-mix(in_oklab,var(--aura)_55%,transparent)] aria-pressed:border-[color-mix(in_oklab,var(--aura)_70%,transparent)]"
+              aria-pressed={chosen?.id === today.id}
+              onClick={() => props.setPick(today.id)}
+            >
+              <span className="text-sm text-muted">Today’s script, the same for everyone</span>
+              <span className="mt-1 block text-2xl font-bold leading-tight tracking-tight">{today.title}</span>
+              <span className="mt-1 block text-sm text-text/70">
+                {[today.source, `about ${formatTime(readingSeconds(today.text) * 1000)}`, DIFFICULTY[today.difficulty]].filter(Boolean).join(', ')}
               </span>
-              {caps?.llm && (
-                <span className="flex flex-1 items-center gap-2">
-                  <input className="field h-9 min-w-[12rem] flex-1" placeholder="Or describe a topic and Claude drafts it" value={topic} onChange={(e) => setTopic(e.target.value)} />
-                  <button className="btn h-9 border border-line" disabled={!topic.trim() || drafting} onClick={draft}>
-                    {drafting ? 'Drafting…' : 'Draft it'}
-                  </button>
-                </span>
-              )}
+            </button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className="btn h-9 border border-line" onClick={() => setLibraryOpen(true)}>
+                Choose from {SCRIPTS.length} scripts
+              </button>
+              <button className="btn h-9 border border-line" aria-pressed={props.pick === 'own'} onClick={() => props.setPick('own')}>
+                Write your own
+              </button>
             </div>
+
+            {chosen ? (
+              <div className="mt-4">
+                {chosen.id !== today.id && <p className="text-lg font-bold tracking-tight">{chosen.title}</p>}
+                <p className="mt-1 max-h-[9.5rem] overflow-y-auto pr-2 text-base leading-relaxed text-text/75">{chosen.text}</p>
+                <p className="mt-2 text-sm text-muted">
+                  {wordCount} words, about {formatTime((wordCount / AUTO_WPM) * 60_000)} at a steady pace.
+                  {timesRead.get(chosen.id) ? ` You’ve read this ${timesRead.get(chosen.id) === 1 ? 'once' : `${timesRead.get(chosen.id)} times`} before.` : ''}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4">
+                <textarea
+                  className="field min-h-[11rem] text-base leading-relaxed"
+                  value={props.ownText}
+                  onChange={(e) => props.setOwnText(e.target.value)}
+                  aria-label="Your script"
+                  placeholder="Paste what you want to say: a talk, a pitch, a toast."
+                  autoFocus
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+                  <span>
+                    {wordCount} words, about {formatTime((wordCount / AUTO_WPM) * 60_000)} at a steady pace.
+                  </span>
+                  {caps?.llm && (
+                    <span className="flex flex-1 items-center gap-2">
+                      <input className="field h-9 min-w-[12rem] flex-1" placeholder="Or describe a topic and Claude drafts it" value={topic} onChange={(e) => setTopic(e.target.value)} />
+                      <button className="btn h-9 border border-line" disabled={!topic.trim() || drafting} onClick={draft}>
+                        {drafting ? 'Drafting…' : 'Draft it'}
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="mt-5">
-            <p className="display text-[clamp(1.8rem,4vw,2.8rem)] leading-tight">{props.question}</p>
+            <Segmented label="About" value={props.questionGroup} options={QUESTION_GROUPS.map((g) => ({ value: g.id, label: g.label }))} onChange={props.setQuestionGroup} />
+            <p className="display mt-4 text-[clamp(1.8rem,4vw,2.8rem)] leading-tight">{props.question}</p>
             <button className="btn -ml-3 mt-2 text-muted" onClick={props.nextQuestion}>
               Another question
             </button>
@@ -268,7 +361,50 @@ function Setup(props: {
             : 'This browser can’t transcribe speech, so the script scrolls at a steady pace and pace and filler words aren’t measured. Chrome or Edge can do both.'}
         </p>
       </div>
+      <Library
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        current={chosen?.id ?? null}
+        timesRead={timesRead}
+        onPick={(id) => {
+          props.setPick(id)
+          setLibraryOpen(false)
+        }}
+      />
     </motion.section>
+  )
+}
+
+function Library({ open, onClose, current, timesRead, onPick }: { open: boolean; onClose: () => void; current: string | null; timesRead: Map<string, number>; onPick: (id: string) => void }) {
+  const [group, setGroup] = useState<ScriptGroup>(() => findScript(current ?? '')?.group ?? 'everyday')
+  const list: Script[] = SCRIPTS.filter((s) => s.group === group)
+  return (
+    <Modal open={open} onClose={onClose} title="Scripts">
+      <div className="-mx-1 flex flex-wrap gap-1" role="tablist" aria-label="Script groups">
+        {SCRIPT_GROUPS.map((g) => (
+          <button key={g.id} role="tab" aria-selected={group === g.id} aria-pressed={group === g.id} className="btn h-8 px-3 text-sm" onClick={() => setGroup(g.id)}>
+            {g.label}
+          </button>
+        ))}
+      </div>
+      <ul className="-mx-2 mt-4 max-h-[55dvh] space-y-1 overflow-y-auto pr-1">
+        {list.map((s) => (
+          <li key={s.id}>
+            <button
+              className="w-full rounded-xl px-3 py-2.5 text-left transition hover:bg-white/6 aria-pressed:bg-white/10"
+              aria-pressed={current === s.id}
+              onClick={() => onPick(s.id)}
+            >
+              <span className="block font-semibold leading-snug">{s.title}</span>
+              <span className="block text-sm text-muted">
+                {[s.source, formatTime(readingSeconds(s.text) * 1000), DIFFICULTY[s.difficulty], timesRead.get(s.id) ? `read ${timesRead.get(s.id)}×` : ''].filter(Boolean).join(', ')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {group === 'famous' && <p className="mt-3 text-xs text-muted">Famous speeches here are all in the public domain.</p>}
+    </Modal>
   )
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { validateGraph } from '@singularity/core'
 import { EXERCISE_IDS } from '@singularity/core'
-import { BUILTIN_RITUALS, registry, BUILTIN_NODES, repCoachGraph, speakCoachGraph, pulseCoachGraph } from '../src'
+import { BUILTIN_RITUALS, registry, BUILTIN_NODES, repCoachGraph, speakCoachGraph, pulseCoachGraph, deskCoachGraph, translateCoachGraph, handsCoachGraph } from '../src'
 
 describe('built-in rituals', () => {
   for (const r of BUILTIN_RITUALS) {
@@ -36,5 +36,15 @@ describe('speaking coach graph', () => {
   })
   it('pulse coach is a valid graph', () => {
     expect(validateGraph(pulseCoachGraph({ light: true }), registry)).toEqual([])
+  })
+  for (const mode of ['subtitles', 'conversation'] as const)
+    it(`translator (${mode}) is a valid graph`, () => {
+      expect(validateGraph(translateCoachGraph({ from: 'en', to: 'ja', locale: 'en-US', mode }), registry)).toEqual([])
+    })
+  it('hands-free is a valid graph', () => {
+    expect(validateGraph(handsCoachGraph({ light: true }), registry)).toEqual([])
+  })
+  it('desk coach is a valid graph', () => {
+    expect(validateGraph(deskCoachGraph(), registry)).toEqual([])
   })
 })

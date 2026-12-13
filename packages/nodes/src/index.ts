@@ -11,6 +11,9 @@ import { Stage } from './nodes/output'
 import { Reps, Skeleton } from './nodes/fitness'
 import { Delivery } from './nodes/speech'
 import { Pulse } from './nodes/pulse'
+import { Posture } from './nodes/desk'
+import { Translate } from './nodes/translate'
+import { Gestures } from './nodes/gestures'
 
 /**
  * Every built-in node. To add your own: write a file with `defineNode(...)` and add it here
@@ -18,9 +21,9 @@ import { Pulse } from './nodes/pulse'
  */
 export const BUILTIN_NODES: NodeDef<any, any>[] = [
   Camera, Mic,
-  Hands, Face, Pose, Objects, Reps, Pulse,
+  Hands, Face, Pose, Objects, Reps, Pulse, Posture, Gestures,
   Reactive, SpeechToText, Delivery,
-  ImageGen, Llm, Voice,
+  ImageGen, Llm, Voice, Translate,
   Prompt, Keywords, Oscillator,
   ShaderFx, Particles, Text3D, Skeleton,
   Stage,
@@ -37,3 +40,9 @@ export { CUES, type CueId, type RepSnapshot, type Strictness } from './lib/reps'
 export { words as scriptWords } from './lib/align'
 export { countFillers, type DeliverySnapshot } from './lib/delivery'
 export { QUALITY_THRESHOLD, type PulseEstimate } from './lib/rppg'
+export { NUDGES, POSTURE, type PostureSnapshot, type PostureState, type NudgeId } from './lib/posture'
+export * from './content/speaking'
+export { createFocusSession, DEFAULT_FOCUS, type FocusSnapshot, type FocusOptions, type FocusEvent } from './lib/focus'
+export * from './content/languages'
+export { type Command as GestureCommand } from './lib/gestures'
+export * from './content/recipes'

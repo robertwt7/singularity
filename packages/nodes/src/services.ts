@@ -51,11 +51,24 @@ export interface UiService {
   requestVoice(): Promise<string | null>
 }
 
+/** How a language pair gets translated: on this device, through Claude on the server, or not at all. */
+export type TranslateVia = 'device' | 'claude' | 'none'
+
+export interface TranslateService {
+  /**
+   * Gets a pair ready (an on-device model may download first, reported through `onProgress` 0..1).
+   * Call it from a click: browsers only allow the download right after one.
+   */
+  prepare(from: string, to: string, onProgress?: (p: number) => void): Promise<TranslateVia>
+  translate(text: string, from: string, to: string): Promise<string>
+}
+
 export interface AppServices {
   stage: StageService
   api: ApiService
   media: MediaService
   ui: UiService
+  translate: TranslateService
   [key: string]: unknown
 }
 

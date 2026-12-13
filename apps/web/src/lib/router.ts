@@ -1,4 +1,4 @@
-import type { CoachId } from '@singularity/nodes'
+import { COACHES, type CoachId } from '@singularity/nodes/coaches'
 
 export type Route =
   | { kind: 'ritual'; slug: string }
@@ -7,7 +7,7 @@ export type Route =
   | { kind: 'challenge'; slug: string }
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
-const COACH_IDS: CoachId[] = ['reps', 'speak', 'pulse']
+const COACH_IDS: CoachId[] = COACHES.map((c) => c.id)
 
 export function parseRoute(path = location.pathname): Route {
   const rest = path.startsWith(BASE) ? path.slice(BASE.length) : path
