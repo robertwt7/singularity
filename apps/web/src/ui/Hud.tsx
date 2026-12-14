@@ -1,5 +1,6 @@
 import { registry } from '@singularity/nodes'
 import { useStore } from '../store'
+import { AccountChip } from './AccountChip'
 
 const TONE: Record<string, string> = {
   loading: 'bg-white/10',
@@ -42,6 +43,7 @@ export function Hud() {
         <button className="btn glass h-9 text-sm" onClick={() => set({ settingsOpen: true })}>
           Keys
         </button>
+        <AccountChip />
       </div>
     </header>
   )

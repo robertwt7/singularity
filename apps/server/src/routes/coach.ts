@@ -1,17 +1,18 @@
 import { Hono, type Context } from 'hono'
 import { z } from 'zod'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, isNull } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 import { EXERCISE_IDS } from '@singularity/core'
 import { challengeAttempts, challenges, sessions, type Db } from '../db'
-import type { RateLimiter } from '../ratelimit'
+import { takeClassroom, type RateLimiter } from '../ratelimit'
+import { actorOf, clientOf, userOf } from '../identity'
 
 const slugId = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 8)
 const name = z.string().trim().min(1).max(24)
 const exercise = z.enum(EXERCISE_IDS as [string, ...string[]])
 
 const sessionSchema = z.object({
-  kind: z.enum(['reps', 'speech', 'pulse', 'desk', 'translate', 'hands']),
+  kind: z.enum(['reps', 'speech', 'pulse', 'desk', 'translate', 'hands', 'study']),
   detail: z.string().max(40).default(''),
   value: z.number().int().min(0).max(1_000_000),
   score: z.number().int().min(0).max(100).nullable().optional(),
@@ -19,22 +20,22 @@ const sessionSchema = z.object({
   data: z.record(z.unknown()).optional(),
 })
 
-const clientOf = (c: Context) => {
-  const id = c.req.header('x-client-id')
-  return id && id.length <= 64 ? id : null
-}
+export { clientOf }
 
-/** Per-browser history of finished coach sessions. */
+/** History of finished coach sessions: per account when signed in, else per browser. */
 export function sessionRoutes(db: Db, limiter: RateLimiter, ipOf: (c: Context) => string) {
   const app = new Hono()
 
   app.get('/', (c) => {
     const clientId = clientOf(c)
-    if (!clientId) return c.json({ error: 'Missing client id' }, 400)
+    const user = userOf(c)
+    if (!clientId && !user) return c.json({ error: 'Missing client id' }, 400)
     const kind = sessionSchema.shape.kind.safeParse(c.req.query('kind'))
-    const where = kind.success ? and(eq(sessions.clientId, clientId), eq(sessions.kind, kind.data)) : eq(sessions.clientId, clientId)
+    // A guest sees only this browser's unclaimed sessions; once claimed they belong to the account.
+    const who = user ? eq(sessions.userId, user.id) : and(eq(sessions.clientId, clientId!), isNull(sessions.userId))
+    const where = kind.success ? and(who, eq(sessions.kind, kind.data)) : who
     const rows = db.select().from(sessions).where(where).orderBy(desc(sessions.createdAt)).limit(200).all()
-    return c.json({ sessions: rows.map(({ clientId: _, ...r }) => r) })
+    return c.json({ sessions: rows.map(({ clientId: _, userId: _u, ...r }) => r) })
   })
 
   app.post('/', async (c) => {
@@ -46,7 +47,7 @@ export function sessionRoutes(db: Db, limiter: RateLimiter, ipOf: (c: Context) =
     const data = body.data.data && JSON.stringify(body.data.data).length <= 20_000 ? body.data.data : null
     const row = db
       .insert(sessions)
-      .values({ ...body.data, score: body.data.score ?? null, data, clientId, createdAt: Date.now() })
+      .values({ ...body.data, score: body.data.score ?? null, data, clientId, userId: userOf(c)?.id ?? null, createdAt: Date.now() })
       .returning({ id: sessions.id })
       .get()
     return c.json({ id: row.id }, 201)
@@ -66,7 +67,7 @@ export function challengeRoutes(db: Db, limiter: RateLimiter, ipOf: (c: Context)
     const body = z.object({ exercise, target: z.number().int().min(1).max(10_000), name }).safeParse(await c.req.json().catch(() => null))
     if (!body.success) return c.json({ error: 'Invalid challenge', issues: body.error.issues.slice(0, 5) }, 400)
     const slug = slugId()
-    db.insert(challenges).values({ ...body.data, slug, clientId, createdAt: Date.now() }).run()
+    db.insert(challenges).values({ ...body.data, slug, clientId, userId: userOf(c)?.id ?? null, createdAt: Date.now() }).run()
     return c.json({ slug }, 201)
   })
 
@@ -91,7 +92,7 @@ export function challengeRoutes(db: Db, limiter: RateLimiter, ipOf: (c: Context)
   })
 
   app.post('/:slug/attempts', async (c) => {
-    if (!limiter.take(ipOf(c), 'write')) return c.json({ error: 'Slow down a little.' }, 429)
+    if (!takeClassroom(limiter, ipOf(c), actorOf(c), 'attempt')) return c.json({ error: 'Slow down a little.' }, 429)
     const ch = db.select({ slug: challenges.slug, target: challenges.target }).from(challenges).where(eq(challenges.slug, c.req.param('slug'))).get()
     if (!ch) return c.json({ error: 'Not found' }, 404)
     const body = z

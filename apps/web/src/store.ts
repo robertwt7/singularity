@@ -9,6 +9,14 @@ export interface Toast {
   action?: { label: string; run: () => void }
 }
 
+/** The signed-in person, mirrored from the Better Auth session. */
+export interface AccountUser {
+  id: string
+  name: string
+  email: string
+  image: string | null
+}
+
 interface State {
   graph: Graph
   title: string
@@ -23,6 +31,12 @@ interface State {
   fx: StageFx
   voiceRequest: ((id: string | null) => void) | null
   toasts: Toast[]
+  /** Null when signed out (a guest: everything stays on this device). */
+  user: AccountUser | null
+  /** False until the first session check has answered. */
+  authReady: boolean
+  /** Bumped after a sign-in has moved this browser's data into the account and pulled preferences. */
+  syncedAt: number
   set: (patch: Partial<State>) => void
   setGraph: (fn: (g: Graph) => Graph) => void
   toast: (message: string, tone?: Toast['tone'], action?: Toast['action']) => void
@@ -46,6 +60,9 @@ export const useStore = create<State>((set, get) => ({
   fx: { bloom: 0.9, grain: 0.12, chroma: 0.25, vignette: 0.55 },
   voiceRequest: null,
   toasts: [],
+  user: null,
+  authReady: false,
+  syncedAt: 0,
   set: (patch) => set(patch),
   setGraph: (fn) => set({ graph: fn(get().graph) }),
   toast: (message, tone = 'info', action) => {

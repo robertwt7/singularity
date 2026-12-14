@@ -5,6 +5,7 @@ import { customAlphabet } from 'nanoid'
 import { graphSchema } from '@singularity/core'
 import { rituals, type Db } from '../db'
 import type { RateLimiter } from '../ratelimit'
+import { userOf } from '../identity'
 
 const slugId = customAlphabet('23456789abcdefghjkmnpqrstuvwxyz', 8)
 const MAX_THUMB = 400_000
@@ -67,6 +68,7 @@ export function ritualRoutes(db: Db, limiter: RateLimiter, ipOf: (c: any) => str
         thumbnail: thumb?.bytes ?? null,
         thumbnailType: thumb?.type ?? null,
         parentSlug: body.data.parent ?? null,
+        userId: userOf(c)?.id ?? null,
         createdAt: Date.now(),
       })
       .run()
@@ -95,7 +97,7 @@ export function ritualRoutes(db: Db, limiter: RateLimiter, ipOf: (c: any) => str
     if (!row) return c.json({ error: 'Not found' }, 404)
     const slug = slugId()
     db.insert(rituals)
-      .values({ slug, title: `${row.title} (remix)`.slice(0, 80), description: row.description, graph: row.graph, thumbnail: row.thumbnail, thumbnailType: row.thumbnailType, parentSlug: row.slug, createdAt: Date.now() })
+      .values({ slug, title: `${row.title} (remix)`.slice(0, 80), description: row.description, graph: row.graph, thumbnail: row.thumbnail, thumbnailType: row.thumbnailType, parentSlug: row.slug, userId: userOf(c)?.id ?? null, createdAt: Date.now() })
       .run()
     return c.json({ slug }, 201)
   })

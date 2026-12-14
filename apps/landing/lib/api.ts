@@ -88,3 +88,29 @@ export async function getChallenge(slug: string): Promise<Challenge | null> {
     return null
   }
 }
+
+export interface SharedPack {
+  slug: string
+  author: string
+  featured: boolean
+  createdAt: number
+  pack: {
+    title: string
+    aiGenerated: true
+    size: number
+    source: { kind: string; name: string; pages: number }
+    items: { id: string; type: 'mcq' | 'cloze'; page: number; prompt: string; options?: string[] }[]
+  }
+  board: { name: string; score: number; correct: number; total: number; createdAt: number }[]
+  attempts: number
+  mastery: number
+}
+
+export async function getPack(slug: string): Promise<SharedPack | null> {
+  try {
+    const res = await fetch(`${API}/api/packs/${encodeURIComponent(slug)}`, { next: { revalidate: 20 } })
+    return res.ok ? await res.json() : null
+  } catch {
+    return null
+  }
+}

@@ -17,6 +17,7 @@
     "@hono/node-ws": "1.3.0",
     "@singularity/core": "workspace:*",
     "@singularity/nodes": "workspace:*",
+    "better-auth": "1.7.30",
     "better-sqlite3": "^12.0.0",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.26",

@@ -45,3 +45,26 @@ export async function renderPage(doc: PDFDocumentProxy, n: number, canvas: HTMLC
     if (s.task === task) s.task = null
   }
 }
+
+/**
+ * The text of every page, with its page number, for citations. Text items that end a line get a
+ * line break, so hyphenated words can be rejoined when quotes are checked.
+ */
+export async function extractPages(doc: PDFDocumentProxy, onProgress?: (done: number, total: number) => void): Promise<{ page: number; text: string }[]> {
+  const pages: { page: number; text: string }[] = []
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n)
+    const content = await page.getTextContent()
+    let text = ''
+    for (const item of content.items) {
+      if (!('str' in item)) continue
+      text += item.str
+      if (item.hasEOL) text += '\n'
+      else if (item.str && !item.str.endsWith(' ')) text += ' '
+    }
+    pages.push({ page: n, text })
+    page.cleanup()
+    onProgress?.(n, doc.numPages)
+  }
+  return pages
+}

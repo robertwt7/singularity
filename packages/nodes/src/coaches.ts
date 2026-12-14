@@ -14,7 +14,7 @@ const wire = (from: string, to: string): GraphEdge => {
 }
 
 export type CoachLook = 'particles' | 'mirror'
-export type CoachId = 'reps' | 'speak' | 'pulse' | 'desk' | 'translate' | 'hands'
+export type CoachId = 'reps' | 'speak' | 'pulse' | 'desk' | 'translate' | 'hands' | 'study'
 
 export interface CoachInfo {
   id: CoachId
@@ -30,6 +30,7 @@ export const COACHES: CoachInfo[] = [
   { id: 'desk', title: 'Desk Guardian', tagline: 'Sit well without thinking about it.', description: 'A small always-on-top window that notices slouching, leaning in and staring, runs your focus timer and makes sure you actually rest your eyes.' },
   { id: 'translate', title: 'Live Translator', tagline: 'Subtitles for real life.', description: 'Speak and your words appear in another language beside your face, translated on your device. Or lay your phone between two people and talk.' },
   { id: 'hands', title: 'Hands-free', tagline: 'Wave it through.', description: 'Swipe the air to turn recipe steps or slides, pinch to start a timer, point to use a laser pointer. For messy hands and big screens.' },
+  { id: 'study', title: 'Study Packs', tagline: 'Notes in. A quiz out.', description: 'Turn a PDF, your notes or a photo of a page into flashcards and quizzes that cite the page they came from, then review them on a schedule and challenge your class with a link.' },
 ]
 
 /** Ids the Rep Coach screen reads from. */
@@ -184,5 +185,21 @@ export function handsCoachGraph(opts: { light?: boolean }): Graph {
       wire('cam.video', 'view.video'),
       wire('view.layer', 'stage.layer1'),
     ],
+  }
+}
+
+/**
+ * Study Packs keep the scene quiet: drifting particles, no camera and no microphone, so nothing
+ * from a learner's face or voice is captured while they study.
+ */
+export function studyCoachGraph(): Graph {
+  return {
+    version: 1,
+    nodes: [
+      node('lfo', 'transform.lfo', 0, 0, { speed: 0.05 }),
+      node('particles', 'fx.particles', 280, 0, { palette: 'aurora', depth: 0.3 }),
+      node('stage', 'output.stage', 560, 0, { bloom: 0.8, vignette: 0.9 }),
+    ],
+    edges: [wire('lfo.value', 'particles.energy'), wire('particles.layer', 'stage.layer1')],
   }
 }

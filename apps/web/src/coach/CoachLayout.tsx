@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { navigate } from '../lib/router'
 import { useStore } from '../store'
+import { AccountChip } from '../ui/AccountChip'
 
 /** The frame every coach shares: a quiet top bar over the live scene. */
-export function CoachTopBar({ children }: { children?: ReactNode }) {
+export function CoachTopBar({ children, account = true }: { children?: ReactNode; account?: boolean }) {
   const started = useStore((s) => s.started)
   const editorOpen = useStore((s) => s.editorOpen)
   const set = useStore((s) => s.set)
@@ -28,6 +29,7 @@ export function CoachTopBar({ children }: { children?: ReactNode }) {
             Open in editor <span className="kbd">Tab</span>
           </button>
         )}
+        {account && <AccountChip compact />}
       </div>
     </header>
   )

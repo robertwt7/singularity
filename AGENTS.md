@@ -8,6 +8,8 @@ What got built: **Singularity**, a full-screen WebGL camera playground. Every AI
 
 Then the owner asked for something people use every day, not just spectacle. They picked three **coaches** (Rep Coach, Speaking Coach, Pulse), each a full-screen tool at `/app/coach/<id>` with per-browser history, then three more everyday tools on the newest web tech (Desk Guardian, Live Translator, Hands-free). Rep Coach adds challenge links (`/c/<slug>`) with a leaderboard.
 
+The seventh tool is **Study Packs** (`/app/coach/study`). It turns your own PDF, notes or page photos into retrieval practice where every question cites its page. Reviews run on an FSRS schedule in the browser, and any pack can be shared as a class quiz link (`/s/<slug>`). The research behind it is in `thoughts/shared/research/reports/Study Packs educational AI features.md`.
+
 Every change is judged against three things:
 - **Jaw-drop:** the first ten seconds must impress.
 - **Extensible:** a new model or effect is one new node file.
@@ -26,6 +28,18 @@ Every change is judged against three things:
 - **Rituals are immutable.** Share always inserts a new row; remixes record `parent_slug`.
 - **Claude default is `claude-opus-5-5`** (`LLM_MODEL` overrides), with `fallbacks: "default"` and low effort for short spoken replies (`apps/server/src/routes/llm.ts`). Read the claude-api skill before touching that file.
 - **Coaches stay honest.** A half rep is never counted. No bpm is shown below the quality gate (`QUALITY_THRESHOLD` in `packages/nodes/src/lib/rppg.ts`). Coaches never upload video, and Pulse makes no medical claims. Desk Guardian nudges only after a bad posture is held 20 s (`POSTURE` in `lib/posture.ts`); gestures fire only for one settled hand (`GESTURE` in `lib/gestures.ts`). Mobile matters for coaches (phone on the floor for push-ups), so check them at 390×844.
+- **Study Packs stay honest and private.** The owner decided on 2026-12-14:
+  - generation and grading use Haiku 5.5 (`STUDY_MODEL`);
+  - making or sharing a pack needs a BYO key or `OWNER_TOKEN`;
+  - playing a shared link needs no key.
+
+  Every generated item must quote its page verbatim. `buildItems` (`packages/nodes/src/lib/draft.ts`) drops any item whose quote is not found, and any MCQ whose options give the answer away; it never repairs them.
+
+  Shared quizzes come without answers (`publicView`). The server scores the attempt and only then returns the answers. The board counts each browser's first attempt only, and attempts are pruned after 30 days. Three reports from different browsers hide an item.
+
+  Source text never leaves the browser except to Claude while the pack is generated. Cards, the review log and source pages live in IndexedDB (`apps/web/src/coach/study/db.ts`). The study graph has no camera or mic nodes: keep voice and face nodes out of Study and its quizzes (COPPA).
+
+  The copy says "practice", never "grading", "assessment" or "proctoring": the EU AI Act treats systems that evaluate learning outcomes as high-risk.
 - **Look and feel.** The interface takes its accent colour from the camera (`--aura`, sampled in `engine.sampleAura`). Bricolage Grotesque is the only typeface. Each node category has one hue (`packages/ui/theme.css`). Keep the one bold move and keep everything else quiet.
 
 ## How the code is meant to grow
@@ -52,6 +66,8 @@ Every change is judged against three things:
 - **Accuracy is synthetic-only.** Rep counting is tested on generated poses, pulse on generated skin-colour signals, posture on generated faces and gestures on generated hands (`packages/nodes/src/testing/`). None has been checked against a real body; ask the owner before retuning thresholds.
 - **Chrome's built-in Translator** (`Translator.availability/create`, Chrome 138+ desktop) needs a click to download a language pack, so the translator screen calls `engine.services.translate.prepare()` straight from its Start button. Types for it and Document PiP live in `apps/web/src/types/browser-apis.d.ts`.
 - **Don't touch on-device speech recognition yet.** `SpeechRecognition.available({processLocally})` and setting `processLocally` both crashed the Playwright Chromium tab outright, so it was removed. Speech still goes through Google in Chrome, and the screens say so.
+- **Structured outputs need zod 4 schemas.** The SDK's `zodOutputFormat` (`@anthropic-ai/sdk/helpers/zod`) imports `zod/v4`. The LLM-facing schemas in `apps/server/src/study/llm.ts` therefore import `zod/v4`, which zod 3.25 ships, and the shared `PackSchema` stays on the zod 3 API and validates the result. Keep constraints such as `.int()` and `.min()` out of the LLM schemas: they turn into noisy descriptions.
+- **`ts-fsrs` is pinned to 5.4.2.** Version 6 needs Node 24, and this repo runs Node 22. 5.x already implements FSRS-6.
 - **pdf.js 6** (`pdfjs-dist`, pinned) is lazy-loaded with its worker in `apps/web/src/coach/pdf.ts`; one canvas can't run two renders, so `renderPage` serializes them.
 - **OG images need woff fonts.** `next/og` can't read woff2, so `apps/landing/lib/og-fonts.ts` reads Bricolage `.woff` from `@fontsource/bricolage-grotesque` at request time, relative to `process.cwd()` (apps/landing).
 
@@ -60,4 +76,5 @@ Every change is judged against three things:
 - `make` lists the everyday commands. `make check` (tests + typecheck) must stay green.
 - To check visuals, drive the real app with `playwright-core` from the scratchpad (Chromium build 1208 is cached; use `playwright-core@1.58`), with the flags `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream --use-angle=swiftshader`. The fake camera shows a green test pattern. Software GL runs at about 2.5 fps, so give the particle intro 45 s or more.
 - **Feed coaches synthetic input.** In dev, `window.__singularity` exposes `engine` and `poses` (from `@singularity/nodes/testing`). `engine.pin(nodeId, port, value)` overrides a node's output (pass `undefined` to release it), for example `pin('pose', 'landmarks', poses.pushupPose(90, 0))`, `pin('face', 'landmarks', poses.faceLandmarks({ width: 0.39 }))`, `pin('hands', 'landmarks', poses.handLandmarks(0.4, 0.5))` or `pin('stt', 'partial', 'good morning everyone')`. Stub `window.Translator` with `addInitScript` to test the translator. The test browser ticks at about 5 fps, too slow for real swipes, so pin `gestures.stats` events to test screen wiring.
+- **Study Packs without spending.** Server tests inject a fake through `createApp({ studyLlm })`. In the browser, stub `/api/study/generate`, `/api/study/grade` and `POST /api/packs` with `page.route` and put a dummy key in localStorage `singularity.keys`. The sample packs (`/s/photosynthesis-basics`, `/s/constitution-article-1`) are seeded on start and need no key.
 - To exercise the generation paths without GPU weights, run a mock sidecar on :8188 that echoes the JPEG back from `/image`, and start the server with `GPU_URL=http://127.0.0.1:8188`.

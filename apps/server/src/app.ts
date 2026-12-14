@@ -5,13 +5,19 @@ import { createNodeWebSocket } from '@hono/node-ws'
 import type { WSContext } from 'hono/ws'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { getConnInfo } from '@hono/node-server/conninfo'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, or } from 'drizzle-orm'
 import { customAlphabet } from 'nanoid'
 import { join } from 'node:path'
 import { CONSENT_LINE } from '@singularity/core'
 import { BUILTIN_RITUALS } from '@singularity/nodes/rituals'
-import type { Config } from './config'
+import { SAMPLE_PACKS } from '@singularity/nodes/study'
+import { randomBytes } from 'node:crypto'
+import { loadAuthSecret, type Config } from './config'
 import { voices, type Db } from './db'
+import { createAuth, type Auth } from './auth'
+import { mailerFrom, type Mailer } from './mail'
+import { clientOf, originGuard, sessionMiddleware, userOf } from './identity'
+import { meRoutes } from './routes/me'
 import { RateLimiter } from './ratelimit'
 import { credsFromHeaders, pickBackend, resolveAccess, type Access, type Credentials } from './access'
 import { GpuHealth, localProvider } from './providers/local'
@@ -20,6 +26,9 @@ import { ProviderError, type Provider } from './providers/types'
 import { ritualRoutes, seedRituals } from './routes/rituals'
 import { challengeRoutes, sessionRoutes } from './routes/coach'
 import { llmRoutes } from './routes/llm'
+import { packRoutes, prunePackAttempts, seedPacks } from './routes/packs'
+import { studyRoutes } from './routes/study'
+import { anthropicStudyLlm, type StudyLlm } from './study/llm'
 
 const voiceId = customAlphabet('0123456789abcdefghijklmnopqrstuvwxyz', 16)
 
@@ -28,15 +37,27 @@ export interface AppDeps {
   db: Db
   /** Override provider construction in tests. */
   providerFor?: (backend: 'local' | 'fal', access: Access) => Provider
+  /** Override the Study Packs model in tests. */
+  studyLlm?: StudyLlm
+  /** Capture account email (reset links) in tests. */
+  mailer?: Mailer
+  auth?: Auth
 }
 
-export function createApp({ config, db, providerFor }: AppDeps) {
+export function createApp({ config, db, providerFor, studyLlm, mailer = mailerFrom(config), auth: authIn }: AppDeps) {
   const app = new Hono()
+  // An in-memory database is a test or a throwaway: its sessions need not outlive the process.
+  const secret = config.authSecret ?? (config.databasePath === ':memory:' ? randomBytes(32).toString('base64') : loadAuthSecret(config.dataDir))
+  const auth = authIn ?? createAuth({ db, config, mailer, secret })
   const { injectWebSocket, upgradeWebSocket } = createNodeWebSocket({ app })
   const limiter = new RateLimiter()
   const gpu = new GpuHealth(config.gpuUrl)
   void gpu.refresh()
   seedRituals(db, BUILTIN_RITUALS)
+  seedPacks(db, SAMPLE_PACKS)
+  prunePackAttempts(db)
+  setInterval(() => prunePackAttempts(db), 3600_000).unref()
+  const study = studyLlm ?? anthropicStudyLlm(config.studyModel)
 
   const ipOf = (c: Context) => {
     const fwd = c.req.header('x-forwarded-for')
@@ -69,6 +90,19 @@ export function createApp({ config, db, providerFor }: AppDeps) {
 
   app.use('/api/*', cors({ origin: (o) => o, allowHeaders: ['content-type', 'x-owner-token', 'x-fal-key', 'x-anthropic-key', 'x-client-id'] }))
 
+  // ── Accounts ────────────────────────────────────────────────────────────────
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
+  app.use('/api/*', sessionMiddleware(auth))
+  app.use('/api/me/*', originGuard(config.trustedOrigins))
+  app.route('/api/me', meRoutes({ db, limiter }))
+  // A cookie cached for a few minutes can outlive its account (deleted on another device). Writing
+  // a row for a user that no longer exists trips a foreign key: that caller is signed out.
+  app.onError((err, c) => {
+    if ((err as { code?: string }).code === 'SQLITE_CONSTRAINT_FOREIGNKEY' && userOf(c)) return c.json({ error: 'Sign in again.', code: 'signed-out' }, 401)
+    console.error(err)
+    return c.json({ error: 'Internal error' }, 500)
+  })
+
   app.get('/api/health', (c) => c.json({ ok: true }))
 
   app.get('/api/capabilities', async (c) => {
@@ -82,13 +116,18 @@ export function createApp({ config, db, providerFor }: AppDeps) {
       stt: pickBackend(config.sttProvider, access),
       llm: access.anthropicKey ? 'anthropic' : null,
       llmModel: config.llmModel,
+      studyModel: study.model,
       consentLine: CONSENT_LINE,
+      auth: { email: true, google: !!(config.googleClientId && config.googleClientSecret) },
     })
   })
 
   app.route('/api/rituals', ritualRoutes(db, limiter, ipOf))
   app.route('/api/sessions', sessionRoutes(db, limiter, ipOf))
   app.route('/api/challenges', challengeRoutes(db, limiter, ipOf))
+  const anthropicKeyOf = (c: Context) => accessFor(c).anthropicKey
+  app.route('/api/packs', packRoutes({ db, llm: study, limiter, ipOf, keyFor: anthropicKeyOf }))
+  app.route('/api/study', studyRoutes({ llm: study, limiter, ipOf, keyFor: anthropicKeyOf }))
 
   app.post('/api/gen/image', async (c) => {
     const provider = providerOr('image', accessFor(c))
@@ -200,8 +239,8 @@ export function createApp({ config, db, providerFor }: AppDeps) {
   })
 
   app.post('/api/voices', async (c) => {
-    const clientId = c.req.header('x-client-id')
-    if (!clientId || clientId.length > 64) return c.json({ error: 'Missing client id' }, 400)
+    const clientId = clientOf(c)
+    if (!clientId) return c.json({ error: 'Missing client id' }, 400)
     if (!limiter.take(ipOf(c), 'write')) return c.json({ error: 'Rate limited' }, 429)
     const form = await c.req.formData().catch(() => null)
     const audio = form?.get('audio')
@@ -210,7 +249,7 @@ export function createApp({ config, db, providerFor }: AppDeps) {
     if (text.trim() !== CONSENT_LINE) return c.json({ error: 'Reference must be the consent line, read aloud by you.' }, 400)
     if (audio.size < 10_000 || audio.size > 4_000_000) return c.json({ error: 'Recording should be about 4–15 seconds.' }, 400)
     const id = voiceId()
-    db.insert(voices).values({ id, clientId, refAudio: Buffer.from(await audio.arrayBuffer()), refText: text.trim(), createdAt: Date.now() }).run()
+    db.insert(voices).values({ id, clientId, userId: userOf(c)?.id ?? null, refAudio: Buffer.from(await audio.arrayBuffer()), refText: text.trim(), createdAt: Date.now() }).run()
     return c.json({ id }, 201)
   })
 
@@ -219,9 +258,12 @@ export function createApp({ config, db, providerFor }: AppDeps) {
     if (!provider) return needsKey(c, 'voice')
     if (!limiter.take(ipOf(c), 'voice')) return c.json({ error: 'Rate limited' }, 429)
     const body = (await c.req.json().catch(() => null)) as { voiceId?: string; text?: string } | null
-    const clientId = c.req.header('x-client-id')
+    const clientId = clientOf(c)
     if (!body?.voiceId || !body.text || !clientId) return c.json({ error: 'voiceId, text and client id required' }, 400)
-    const voice = db.select().from(voices).where(and(eq(voices.id, body.voiceId), eq(voices.clientId, clientId))).get()
+    // Your voice speaks only for you: in the browser that recorded it, or anywhere you're signed in.
+    const user = userOf(c)
+    const owner = user ? or(eq(voices.clientId, clientId), eq(voices.userId, user.id)) : eq(voices.clientId, clientId)
+    const voice = db.select().from(voices).where(and(eq(voices.id, body.voiceId), owner)).get()
     if (!voice) return c.json({ error: 'Voice not found. Record your own voice first.', code: 'no-voice' }, 404)
     try {
       const out = await provider.speak({ text: body.text.slice(0, 600), refAudio: new Uint8Array(voice.refAudio), refText: voice.refText })

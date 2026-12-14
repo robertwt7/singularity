@@ -17,6 +17,7 @@
     "@singularity/nodes": "workspace:*",
     "@singularity/ui": "workspace:*",
     "@xyflow/react": "^12.12.1",
+    "better-auth": "1.7.30",
     "motion": "^12.43.0",
     "pdfjs-dist": "6.5.438",
     "postprocessing": "^6.39.6",

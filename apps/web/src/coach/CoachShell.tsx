@@ -9,14 +9,16 @@ const PulseCoach = named(() => import('./PulseCoach'), 'PulseCoach')
 const DeskCoach = named(() => import('./DeskCoach'), 'DeskCoach')
 const TranslateCoach = named(() => import('./TranslateCoach'), 'TranslateCoach')
 const HandsCoach = named(() => import('./HandsCoach'), 'HandsCoach')
+const StudyCoach = named(() => import('./StudyCoach'), 'StudyCoach')
 
 /** Renders the coach screen for a coach or challenge route. */
-export function CoachShell({ route }: { route: Extract<Route, { kind: 'coach' | 'challenge' }> }) {
+export function CoachShell({ route }: { route: Extract<Route, { kind: 'coach' | 'challenge' | 'pack' }> }) {
   return <Suspense fallback={<CoachLoading />}>{screen(route)}</Suspense>
 }
 
-function screen(route: Extract<Route, { kind: 'coach' | 'challenge' }>) {
+function screen(route: Extract<Route, { kind: 'coach' | 'challenge' | 'pack' }>) {
   if (route.kind === 'challenge') return <RepCoach key={route.slug} challengeSlug={route.slug} />
+  if (route.kind === 'pack') return <StudyCoach key={route.slug} packSlug={route.slug} />
   switch (route.coach) {
     case 'reps':
       return <RepCoach key="reps" />
@@ -30,6 +32,8 @@ function screen(route: Extract<Route, { kind: 'coach' | 'challenge' }>) {
       return <TranslateCoach key="translate" />
     case 'hands':
       return <HandsCoach key="hands" />
+    case 'study':
+      return <StudyCoach key="study" />
   }
 }
 

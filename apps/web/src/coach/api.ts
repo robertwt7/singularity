@@ -1,6 +1,6 @@
 import { engine } from '../engine/engine'
 
-export type SessionKind = 'reps' | 'speech' | 'pulse' | 'desk' | 'translate' | 'hands'
+export type SessionKind = 'reps' | 'speech' | 'pulse' | 'desk' | 'translate' | 'hands' | 'study'
 
 export interface Session {
   id: number

@@ -9,7 +9,10 @@ export interface Capabilities {
   stt: 'local' | 'fal' | null
   llm: 'anthropic' | null
   llmModel: string
+  studyModel?: string
   consentLine: string
+  /** Which sign-in methods the server offers (accounts are optional). */
+  auth?: { email: boolean; google: boolean }
 }
 
 export interface StageFx {
