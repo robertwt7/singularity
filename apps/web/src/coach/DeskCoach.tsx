@@ -8,6 +8,7 @@ import { listSessions, saveSession, type Session } from './api'
 import { CoachTopBar, Segmented, formatTime } from './CoachLayout'
 import { History } from './History'
 import { useNodeValue } from './hooks'
+import { getPref, setPref } from '../lib/prefs'
 
 type Phase = 'setup' | 'calibrate' | 'work' | 'report'
 type Plan = '25' | '50' | 'off'
@@ -18,7 +19,7 @@ const PLANS: Record<Plan, { focusMin: number; breakMin: number; label: string }>
   '50': { focusMin: 50, breakMin: 10, label: '50 min, then 10' },
   off: { focusMin: 0, breakMin: 5, label: 'No timer' },
 }
-const SETTINGS_KEY = 'singularity.desk'
+const SETTINGS_KEY = 'desk'
 /** Below this gaze score your eyes count as off the screen. */
 const LOOKING_AWAY = 0.45
 const NUDGE_SHOW_MS = 7000
@@ -41,7 +42,7 @@ interface Settings {
 
 function loadSettings(): Settings {
   try {
-    return { plan: '25', eyeBreaks: 'on', voice: 'off', ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }
+    return { plan: '25', eyeBreaks: 'on', voice: 'off', ...JSON.parse(getPref(SETTINGS_KEY) ?? '{}') }
   } catch {
     return { plan: '25', eyeBreaks: 'on', voice: 'off' }
   }
@@ -92,7 +93,7 @@ export function DeskCoach() {
   const [settings, setSettingsState] = useState(loadSettings)
   const setSettings = (patch: Partial<Settings>) => {
     const next = { ...settings, ...patch }
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+    setPref(SETTINGS_KEY, JSON.stringify(next))
     setSettingsState(next)
   }
   const [phase, setPhase] = useState<Phase>('setup')

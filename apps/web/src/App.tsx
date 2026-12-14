@@ -30,7 +30,8 @@ function useAccount() {
     // A failed check (offline) keeps whoever was signed in rather than quietly turning them into a guest.
     if (session.error && !u) return useStore.getState().set({ authReady: true })
     useStore.getState().set({ user: u ? { id: u.id, name: u.name, email: u.email, image: u.image ?? null } : null, authReady: true })
-  }, [session.isPending, session.error, u?.id, u?.name, u?.email, u?.image])
+    // Keyed on the session object, not the user id: signing out and back in as the same person must still land.
+  }, [session.isPending, session.error, session.data])
 }
 
 export function App() {

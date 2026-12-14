@@ -4,7 +4,7 @@ import { useStore } from '../../store'
 import { Segmented } from '../CoachLayout'
 import type { PDFDocumentProxy } from '../pdf'
 import { generate, photoToDataUrl, transcribe } from './api'
-import { newPackId, savePack, type LocalPack } from './store'
+import { inAccount, newPackId, savePack, type LocalPack } from './store'
 import { openPdfs, Panel } from './ui'
 
 type Source = 'pdf' | 'text' | 'photo'
@@ -91,7 +91,12 @@ export function Make({ onBack, onMade }: { onBack: () => void; onMade: (packId: 
       createdAt: now,
       updatedAt: now,
     }
-    await savePack(local, now)
+    try {
+      await savePack(local, now)
+    } catch (err) {
+      setBusy(null)
+      return setError(err instanceof Error ? err.message : 'Couldn’t save the pack.')
+    }
     if (source === 'pdf' && pdf) openPdfs.set(local.id, pdf.doc)
     setBusy(null)
     onMade(local.id, res.data.droppedTotal)
@@ -196,7 +201,9 @@ export function Make({ onBack, onMade }: { onBack: () => void; onMade: (packId: 
       )}
 
       <p className="mt-7 max-w-[34rem] text-sm text-muted">
-        Your material is sent to Anthropic (Claude) to write the questions, then kept only on this device. Shared packs carry the questions, never your source. Leave out personal details: notes, not people.
+        {inAccount()
+          ? 'Your source pages are sent to Claude to write questions and saved to your account so citations work on every device. Shared packs carry the questions, never your source. Leave out personal details: notes, not people.'
+          : 'Your material is sent to Anthropic (Claude) to write the questions, then kept only on this device. Shared packs carry the questions, never your source. Leave out personal details: notes, not people.'}
       </p>
     </Panel>
   )

@@ -26,12 +26,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <span className="inline-block size-3.5 rounded-full bg-aura shadow-[0_0_18px_var(--color-aura)]" />
             Singularity
           </Link>
-          <nav className="flex items-center gap-1 text-sm">
-            <Link href="/gallery" className="rounded-full px-3 py-2 hover:bg-white/5">
+          <nav className="flex items-center gap-0.5 whitespace-nowrap text-sm sm:gap-1">
+            <Link href="/gallery" className="rounded-full px-2 py-2 hover:bg-white/5 sm:px-3">
               Gallery
             </Link>
-            <a href={`${APP_URL}/`} className="rounded-full px-3 py-2 hover:bg-white/5">
-              Open the playground
+            <a href={`${APP_URL}/`} className="rounded-full px-2 py-2 hover:bg-white/5 sm:px-3">
+              <span className="sm:hidden">Open the app</span>
+              <span className="hidden sm:inline">Open the playground</span>
+            </a>
+            <a href={`${APP_URL}/signin`} className="rounded-full px-2 py-2 hover:bg-white/5 sm:px-3">
+              Sign in
             </a>
           </nav>
         </header>

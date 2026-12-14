@@ -8,6 +8,7 @@ import { CoachTopBar, Segmented, formatTime } from './CoachLayout'
 import { History } from './History'
 import { useNodeValue, useSpeech, useVoiceCommand, useWakeLock } from './hooks'
 import type { PDFDocumentProxy } from './pdf'
+import { getPref, setPref } from '../lib/prefs'
 
 type Tool = 'cook' | 'slides'
 type Phase = 'setup' | 'active' | 'done'
@@ -28,8 +29,8 @@ interface Timer {
   done: boolean
 }
 
-const RECIPE_KEY = 'singularity.hands.recipe'
-const OWN_KEY = 'singularity.hands.own'
+const RECIPE_KEY = 'hands.recipe'
+const OWN_KEY = 'hands.own'
 const VOICE_WORDS = ['next', 'back', 'repeat', 'timer']
 const COMMAND_LABEL: Record<Command, string> = { next: 'Next', prev: 'Back', pinch: 'Pinch', palm: 'Again', confirm: 'Thumbs up', repeat: 'Again', timer: 'Timer' }
 const isLight = () => matchMedia('(pointer: coarse)').matches
@@ -60,14 +61,14 @@ function chime() {
 export function HandsCoach() {
   const [tool, setTool] = useState<Tool>('cook')
   const [phase, setPhase] = useState<Phase>('setup')
-  const [recipeId, setRecipeIdState] = useState(() => localStorage.getItem(RECIPE_KEY) ?? RECIPES[0].id)
+  const [recipeId, setRecipeIdState] = useState(() => getPref(RECIPE_KEY) ?? RECIPES[0].id)
   const setRecipeId = (id: string) => {
-    localStorage.setItem(RECIPE_KEY, id)
+    setPref(RECIPE_KEY, id)
     setRecipeIdState(id)
   }
-  const [ownText, setOwnTextState] = useState(() => localStorage.getItem(OWN_KEY) ?? '')
+  const [ownText, setOwnTextState] = useState(() => getPref(OWN_KEY) ?? '')
   const setOwnText = (t: string) => {
-    localStorage.setItem(OWN_KEY, t)
+    setPref(OWN_KEY, t)
     setOwnTextState(t)
   }
   const [pdf, setPdf] = useState<{ doc: PDFDocumentProxy; name: string } | null>(null)

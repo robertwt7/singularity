@@ -9,6 +9,7 @@ import { best, createChallenge, getChallenge, listSessions, postAttempt, remembe
 import { CoachTopBar, Segmented, formatTime } from './CoachLayout'
 import { History } from './History'
 import { useNodeValue, useSpeech, useVoiceCommand, useWakeLock } from './hooks'
+import { getPref, setPref } from '../lib/prefs'
 
 type Phase = 'setup' | 'position' | 'countdown' | 'active' | 'summary'
 
@@ -20,9 +21,9 @@ interface Prefs {
   goal: number
 }
 
-const PREFS_KEY = 'singularity.reps'
+const PREFS_KEY = 'reps'
 const DEFAULT_PREFS: Prefs = { exercise: 'pushup', strictness: 'normal', facing: 'user', look: 'particles', goal: 20 }
-const loadPrefs = (): Prefs => ({ ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') })
+const loadPrefs = (): Prefs => ({ ...DEFAULT_PREFS, ...JSON.parse(getPref(PREFS_KEY) ?? '{}') })
 
 const PLACEMENT: Record<Exercise, string> = {
   pushup: 'Turn side-on to the camera, about two metres away. A phone propped on the floor works best.',
@@ -48,7 +49,7 @@ export function RepCoach({ challengeSlug }: { challengeSlug?: string }) {
   const [prefs, setPrefsState] = useState(loadPrefs)
   const setPrefs = (patch: Partial<Prefs>) => {
     const next = { ...prefs, ...patch }
-    localStorage.setItem(PREFS_KEY, JSON.stringify(next))
+    setPref(PREFS_KEY, JSON.stringify(next))
     setPrefsState(next)
   }
   const [challenge, setChallenge] = useState<Challenge | null>(null)

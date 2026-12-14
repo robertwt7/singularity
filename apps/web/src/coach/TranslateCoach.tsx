@@ -7,6 +7,7 @@ import { listSessions, saveSession, type Session } from './api'
 import { CoachTopBar, Segmented } from './CoachLayout'
 import { History } from './History'
 import { speechRecognition, useNodeValue, useWakeLock } from './hooks'
+import { getPref, setPref } from '../lib/prefs'
 
 type Phase = 'setup' | 'active'
 type Mode = 'subtitles' | 'conversation'
@@ -19,7 +20,7 @@ interface Message {
   translated: string
 }
 
-const SETTINGS_KEY = 'singularity.translate'
+const SETTINGS_KEY = 'translate'
 const isLight = () => matchMedia('(pointer: coarse)').matches
 
 function loadSettings(): { from: string; to: string; mode: Mode } {
@@ -27,7 +28,7 @@ function loadSettings(): { from: string; to: string; mode: Mode } {
   const from = LANGUAGES.some((l) => l.code === lang) ? lang : 'en'
   const fallback = { from, to: from === 'es' ? 'en' : 'es', mode: (isLight() ? 'conversation' : 'subtitles') as Mode }
   try {
-    return { ...fallback, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') }
+    return { ...fallback, ...JSON.parse(getPref(SETTINGS_KEY) ?? '{}') }
   } catch {
     return fallback
   }
@@ -73,7 +74,7 @@ export function TranslateCoach() {
   const [settings, setSettingsState] = useState(loadSettings)
   const setSettings = (patch: Partial<typeof settings>) => {
     const next = { ...settings, ...patch }
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+    setPref(SETTINGS_KEY, JSON.stringify(next))
     setSettingsState(next)
   }
   const { from, to, mode } = settings

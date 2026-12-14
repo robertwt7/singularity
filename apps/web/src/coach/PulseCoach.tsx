@@ -7,6 +7,7 @@ import { listSessions, saveSession, type Session } from './api'
 import { CoachTopBar, Segmented, formatTime } from './CoachLayout'
 import { History } from './History'
 import { useNodeValue, useSpeech, useWakeLock } from './hooks'
+import { getPref, setPref } from '../lib/prefs'
 
 type Phase = 'setup' | 'measure' | 'breathe' | 'remeasure' | 'summary'
 type Stats = PulseEstimate & { face: boolean }
@@ -41,7 +42,7 @@ function useReadings(stats: Stats | undefined, active: boolean) {
 
 export function PulseCoach() {
   const [phase, setPhase] = useState<Phase>('setup')
-  const [pattern, setPattern] = useState<Pattern>(() => (localStorage.getItem('singularity.pulse.pattern') as Pattern) ?? 'box')
+  const [pattern, setPattern] = useState<Pattern>(() => (getPref('pulse.pattern') as Pattern) ?? 'box')
   const [minutes, setMinutes] = useState(2)
   const [before, setBefore] = useState<number | null>(null)
   const [after, setAfter] = useState<number | null>(null)
@@ -159,7 +160,7 @@ export function PulseCoach() {
                   value={pattern}
                   options={Object.entries(PATTERNS).map(([value, p]) => ({ value: value as Pattern, label: p.label }))}
                   onChange={(p) => {
-                    localStorage.setItem('singularity.pulse.pattern', p)
+                    setPref('pulse.pattern', p)
                     setPattern(p)
                   }}
                 />

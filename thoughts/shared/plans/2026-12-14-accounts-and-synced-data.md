@@ -212,15 +212,15 @@ export type AuthUser = Auth['$Infer']['Session']['user']
 ### Success criteria
 
 #### Automated verification
-- [ ] `make db-migration` generates `0003_*.sql` creating the four `auth_*` tables, and the server boots on a fresh DB and on the existing dev DB.
-- [ ] New `apps/server/test/auth.test.ts`, using `app.request` with an in-memory DB, a fixed secret and a capturing mailer:
+- [x] `make db-migration` generates `0003_*.sql` creating the four `auth_*` tables, and the server boots on a fresh DB and on the existing dev DB.
+- [x] New `apps/server/test/auth.test.ts`, using `app.request` with an in-memory DB, a fixed secret and a capturing mailer:
   - sign up with `POST /api/auth/sign-up/email` and get a `set-cookie`;
   - `GET /api/me` with that cookie returns the user, and without it returns `{ user: null }`;
   - sign in with a wrong password returns 401, and the right password returns a cookie;
   - request a password reset; the mailer captures a link; reset with its token; the old password fails;
   - `/api/capabilities` reports `auth.google: false` when it isn't configured;
   - a `POST /api/me/...` with `Origin: https://evil.example` returns 403.
-- [ ] `make check` is green.
+- [x] `make check` is green.
 
 #### Manual verification
 - [ ] With `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set and the redirect URI registered, Google sign-in completes in dev and lands back on the app.
@@ -330,9 +330,9 @@ userPrefs = sqliteTable('user_prefs', {
 ### Success criteria
 
 #### Automated verification
-- [ ] `make db-migration` produces `0004_*.sql`. The server boots on the existing dev DB (the columns are added, not recreated with data loss; inspect the SQL) and on a fresh one.
-- [ ] `packages/nodes/test/study.test.ts`: `reconcileCards` adds and removes correctly, and the export schema rejects junk.
-- [ ] `apps/server/test/me.test.ts`:
+- [x] `make db-migration` produces `0004_*.sql`. The server boots on the existing dev DB (the columns are added, not recreated with data loss; inspect the SQL) and on a fresh one.
+- [x] `packages/nodes/test/study.test.ts`: `reconcileCards` adds and removes correctly, and the export schema rejects junk.
+- [x] `apps/server/test/me.test.ts`:
   - signed out, `/api/me/study` returns 401;
   - a pack PUT, then GET, round-trips the pages;
   - cards are reconciled when items change;
@@ -343,11 +343,11 @@ userPrefs = sqliteTable('user_prefs', {
   - prefs drop keys that aren't whitelisted;
   - export includes everything;
   - delete cascades, and published rows get `user_id` NULL.
-- [ ] Existing tests pass, plus:
+- [x] Existing tests pass, plus:
   - signed-in quiz attempts from two different `x-client-id`s count once;
   - a voice recorded in browser A speaks from browser B for the same user, and not for another user;
   - session history is split between guest and user.
-- [ ] `make check` is green.
+- [x] `make check` is green.
 
 #### Manual verification
 - [ ] `make db-studio` shows the new tables and FKs on the dev DB after a restart.
@@ -409,8 +409,8 @@ Add an auth client, signed-in state in the store, and sign-up, sign-in, reset an
 ### Success criteria
 
 #### Automated verification
-- [ ] `make check` (the web typecheck) is green, and `pnpm --filter @singularity/web build` passes with `AccountShell` in its own chunk.
-- [ ] Playwright (scratchpad), 390×844 and desktop:
+- [x] `make check` (the web typecheck) is green, and `pnpm --filter @singularity/web build` passes with `AccountShell` in its own chunk.
+- [x] Playwright (scratchpad), 390×844 and desktop:
   - sign up, land back, and see the chip with an initial;
   - sign out, then sign in again;
   - a wrong password shows an inline error;
@@ -482,8 +482,8 @@ Signed-in Study uses the server, sign-in claims this browser's data, preferences
 ### Success criteria
 
 #### Automated verification
-- [ ] `make check` is green, and the web build passes.
-- [ ] Playwright, two browser contexts A and B, with generate, grade and publish stubbed via `page.route` (no spend):
+- [x] `make check` is green, and the web build passes.
+- [x] Playwright, two browser contexts A and B, with generate, grade and publish stubbed via `page.route` (no spend):
   1. As a guest in A, add a sample pack, practise 2 cards, finish a Rep session (pinned poses) and set the nickname.
   2. Sign up in A. The claim toast appears, and the Study home shows the same pack, due counts and history.
   3. In B, sign in. The pack appears with its source pages (citation opens the page), the review log effect (cards not due) holds, coach history shows the session, and the nickname is prefilled.

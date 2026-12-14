@@ -8,6 +8,8 @@ services:
     # These win over .env, whose values are for running outside Docker.
     environment:
       DATABASE_PATH: /data/singularity.db
+      # The generated session secret (auth-secret) lives on the volume, so sign-ins survive rebuilds.
+      DATA_DIR: /data
       PORT: '8787'
       LANDING_URL: http://127.0.0.1:3000
       GPU_URL: http://gpu:8188

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { dueCards, retrievability, SAMPLE_PACKS, type SrsCard } from '@singularity/nodes/study'
 import { navigate } from '../../lib/router'
 import { useStore } from '../../store'
-import { deletePack, exportAll, importAll, newPackId, savePack, type LocalPack } from './store'
+import { deletePack, exportAll, importAll, inAccount, newPackId, savePack, type LocalPack } from './store'
 import { Panel, pct, relativeTime } from './ui'
 
 const ORIGIN_LABEL = { own: 'Yours', shared: 'From a link', sample: 'Sample' } as const
@@ -24,6 +24,7 @@ export function Home({
   onChanged: () => void
 }) {
   const toast = useStore((s) => s.toast)
+  const signedIn = useStore((s) => !!s.user)
   const importRef = useRef<HTMLInputElement>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   const now = Date.now()
@@ -36,12 +37,18 @@ export function Home({
   const addSample = async (slug: string) => {
     const s = SAMPLE_PACKS.find((x) => x.slug === slug)!
     const t = Date.now()
-    await savePack({ id: newPackId(), pack: s.pack, pages: s.pages, origin: 'sample', slug: s.slug, createdAt: t, updatedAt: t }, t)
-    onChanged()
+    // A failed save has already been reported; there is nothing more to do here.
+    await savePack({ id: newPackId(), pack: s.pack, pages: s.pages, origin: 'sample', slug: s.slug, createdAt: t, updatedAt: t }, t).then(onChanged, () => {})
   }
 
   const download = async () => {
-    const blob = new Blob([JSON.stringify(await exportAll())], { type: 'application/json' })
+    let data
+    try {
+      data = await exportAll()
+    } catch (err) {
+      return toast(err instanceof Error ? err.message : 'Couldn’t export.', 'warn')
+    }
+    const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
     a.download = `study-packs-${new Date().toISOString().slice(0, 10)}.json`
@@ -119,9 +126,9 @@ export function Home({
                         <button
                           className="btn text-cat-fx"
                           onClick={async () => {
-                            await deletePack(p.id)
+                            const ok = await deletePack(p.id).then(() => true, () => false)
                             setConfirming(null)
-                            onChanged()
+                            if (ok) onChanged()
                           }}
                         >
                           Delete it
@@ -167,7 +174,24 @@ export function Home({
       </section>
 
       <footer className="mt-12 max-w-[36rem] text-sm text-muted">
-        <p>Your packs and progress live on this device only. Export them to keep a copy or move to another browser.</p>
+        {signedIn && inAccount() ? (
+          <p>Saved to your account, so your packs and progress follow you to any device where you sign in.</p>
+        ) : (
+          <p>
+            Your packs and progress live on this device only.{' '}
+            <a
+              href={`${import.meta.env.BASE_URL}signin`}
+              className="font-semibold text-text underline underline-offset-4"
+              onClick={(e) => {
+                e.preventDefault()
+                navigate({ kind: 'account', view: 'signin', next: location.pathname })
+              }}
+            >
+              Sign in
+            </a>{' '}
+            to keep them on every device, or export them to keep a copy.
+          </p>
+        )}
         <div className="-ml-3 mt-2 flex flex-wrap">
           <button className="btn" onClick={() => void download()} disabled={!packs.length}>
             Export

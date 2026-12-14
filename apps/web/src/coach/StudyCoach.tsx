@@ -9,7 +9,7 @@ import { listSessions, type Session } from './api'
 import { CoachTopBar } from './CoachLayout'
 import { History } from './History'
 import { useSpeech } from './hooks'
-import { listCards, listPacks, type LocalPack } from './study/store'
+import { getPack, inAccount, listCards, listPacks, type LocalPack } from './study/store'
 import { Home } from './study/Home'
 import { Make } from './study/Make'
 import { Practice, PracticeDone, type QueueEntry } from './study/Practice'
@@ -28,10 +28,13 @@ const SESSION_SIZE = 20
 
 /**
  * Study Packs: make retrieval practice from your own material, review it on an FSRS schedule, and
- * share it as a class quiz. Everything personal stays in this browser (IndexedDB).
+ * share it as a class quiz. A guest's packs stay in this browser (IndexedDB); signed in, they live
+ * in the account (`./study/store` picks).
  */
 export function StudyCoach({ packSlug }: { packSlug?: string }) {
   const toast = useStore((s) => s.toast)
+  const userId = useStore((s) => s.user?.id)
+  const syncedAt = useStore((s) => s.syncedAt)
   const speech = useSpeech()
   const [view, setView] = useState<View>({ name: 'home' })
   const [packs, setPacks] = useState<LocalPack[]>([])
@@ -51,18 +54,30 @@ export function StudyCoach({ packSlug }: { packSlug?: string }) {
       const [p, c] = await Promise.all([listPacks(), listCards()])
       setPacks(p)
       setCards(c)
-    } catch {
-      toast('This browser is blocking storage, so packs can’t be saved here (private mode?).', 'warn')
+    } catch (err) {
+      if (inAccount()) toast(err instanceof Error ? err.message : 'Couldn’t reach your account. Check your connection.', 'warn')
+      else toast('This browser is blocking storage, so packs can’t be saved here (private mode?).', 'warn')
     }
   }, [toast])
 
+  // Signing in or out switches where packs live; a finished sign-in sync brings this device's packs in.
+  // Never mid-card: a Practice run keeps the queue it started with.
   useEffect(() => {
     void refresh()
     void listSessions('study').then(setHistory)
-  }, [refresh])
+  }, [refresh, userId, syncedAt])
+
+  /** The list leaves out source pages in an account; citations need them, so load packs whole when opened. */
+  const withPages = async (p: LocalPack) => (p.pages === null && (p as { hasPages?: boolean }).hasPages ? ((await getPack(p.id)) ?? p) : p)
 
   const practise = async (packId: string | null) => {
-    const [p, c] = await Promise.all([listPacks(), listCards()])
+    let p: LocalPack[]
+    let c: Awaited<ReturnType<typeof listCards>>
+    try {
+      ;[p, c] = await Promise.all([listPacks(), listCards()])
+    } catch (err) {
+      return toast(err instanceof Error ? err.message : 'Couldn’t load your packs.', 'warn')
+    }
     const byId = new Map(p.map((x) => [x.id, x]))
     const pool = packId ? c.filter((x) => x.packId === packId) : c
     let chosen = dueCards(pool, Date.now())
@@ -77,7 +92,25 @@ export function StudyCoach({ packSlug }: { packSlug?: string }) {
       .filter((e): e is QueueEntry => !!e)
       .slice(0, SESSION_SIZE)
     if (!queue.length) return toast('Nothing to practise yet. Make or add a pack first.')
+    try {
+      const whole = new Map(await Promise.all([...new Set(queue.map((e) => e.local.id))].map(async (id) => [id, await withPages(byId.get(id)!)] as const)))
+      for (const e of queue) e.local = whole.get(e.local.id) ?? e.local
+    } catch {
+      /* citations fall back to the quote alone */
+    }
     setView({ name: 'practice', packId, queue, title: packId ? byId.get(packId)!.pack.title : 'Mixed review' })
+  }
+
+  const openPack = async (id: string) => {
+    const listed = packs.find((p) => p.id === id)
+    if (!listed) return
+    try {
+      const whole = await withPages(listed)
+      setPacks((all) => all.map((x) => (x.id === id ? whole : x)))
+    } catch (err) {
+      return toast(err instanceof Error ? err.message : 'Couldn’t open that pack.', 'warn')
+    }
+    setView({ name: 'review', packId: id, dropped: 0 })
   }
 
   const goHome = () => {
@@ -103,7 +136,7 @@ export function StudyCoach({ packSlug }: { packSlug?: string }) {
         {packSlug ? (
           <Quiz key={`quiz-${packSlug}`} slug={packSlug} onHome={() => navigate({ kind: 'coach', coach: 'study' })} />
         ) : view.name === 'home' ? (
-          <Home key="home" packs={packs} cards={cards} onMake={() => setView({ name: 'make' })} onPractice={(id) => void practise(id)} onOpen={(id) => setView({ name: 'review', packId: id, dropped: 0 })} onChanged={() => void refresh()} />
+          <Home key="home" packs={packs} cards={cards} onMake={() => setView({ name: 'make' })} onPractice={(id) => void practise(id)} onOpen={(id) => void openPack(id)} onChanged={() => void refresh()} />
         ) : view.name === 'make' ? (
           <Make
             key="make"

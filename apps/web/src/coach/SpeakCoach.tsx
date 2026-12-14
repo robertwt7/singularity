@@ -24,24 +24,25 @@ import { History } from './History'
 import { Modal } from '../ui/Modal'
 import { speechRecognition, useNodeValue, useWakeLock } from './hooks'
 import { speakInMyVoice } from './voice'
+import { getPref, setPref } from '../lib/prefs'
 
 type Phase = 'setup' | 'active' | 'summary'
 type Mode = 'script' | 'question'
 type Stats = DeliverySnapshot & { cursor: number }
 
-const SCRIPT_KEY = 'singularity.speak.script'
-const PICK_KEY = 'singularity.speak.pick'
-const MODE_KEY = 'singularity.speak.mode'
-const QGROUP_KEY = 'singularity.speak.questions'
+const SCRIPT_KEY = 'speak.script'
+const PICK_KEY = 'speak.pick'
+const MODE_KEY = 'speak.mode'
+const QGROUP_KEY = 'speak.questions'
 const PACE = { low: 120, high: 165 }
 const AUTO_WPM = 145
 const DIFFICULTY = ['', 'Easy', 'Medium', 'Hard'] as const
 
 /** A library script id, or 'own' for the visitor's pasted text. Older visitors with pasted text keep it. */
 function initialPick() {
-  const stored = localStorage.getItem(PICK_KEY)
+  const stored = getPref(PICK_KEY)
   if (stored === 'own' || (stored && findScript(stored))) return stored
-  return localStorage.getItem(SCRIPT_KEY) ? 'own' : scriptOfTheDay().id
+  return getPref(SCRIPT_KEY) ? 'own' : scriptOfTheDay().id
 }
 
 const randomQuestion = (group: QuestionGroup, not?: string) => {
@@ -68,27 +69,27 @@ function deliveryScore(s: Stats) {
 }
 
 export function SpeakCoach() {
-  const [mode, setModeState] = useState<Mode>(() => (localStorage.getItem(MODE_KEY) as Mode) ?? 'script')
+  const [mode, setModeState] = useState<Mode>(() => (getPref(MODE_KEY) as Mode) ?? 'script')
   const setMode = (m: Mode) => {
-    localStorage.setItem(MODE_KEY, m)
+    setPref(MODE_KEY, m)
     setModeState(m)
   }
   const [pick, setPickState] = useState(initialPick)
   const setPick = (id: string) => {
-    localStorage.setItem(PICK_KEY, id)
+    setPref(PICK_KEY, id)
     setPickState(id)
   }
-  const [ownText, setOwnTextState] = useState(() => localStorage.getItem(SCRIPT_KEY) ?? '')
+  const [ownText, setOwnTextState] = useState(() => getPref(SCRIPT_KEY) ?? '')
   const setOwnText = (s: string) => {
-    localStorage.setItem(SCRIPT_KEY, s)
+    setPref(SCRIPT_KEY, s)
     setOwnTextState(s)
   }
   const chosen = pick === 'own' ? null : (findScript(pick) ?? scriptOfTheDay())
   const script = chosen ? chosen.text : ownText
-  const [questionGroup, setQuestionGroupState] = useState<QuestionGroup>(() => (localStorage.getItem(QGROUP_KEY) as QuestionGroup) || 'interview')
+  const [questionGroup, setQuestionGroupState] = useState<QuestionGroup>(() => (getPref(QGROUP_KEY) as QuestionGroup) || 'interview')
   const [question, setQuestion] = useState(() => randomQuestion(questionGroup))
   const setQuestionGroup = (g: QuestionGroup) => {
-    localStorage.setItem(QGROUP_KEY, g)
+    setPref(QGROUP_KEY, g)
     setQuestionGroupState(g)
     setQuestion(randomQuestion(g))
   }

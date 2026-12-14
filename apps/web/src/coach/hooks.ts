@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../engine/engine'
+import { getPref, setPref } from '../lib/prefs'
 
 /** Reads a node output at `hz` and re-renders only when it changes. */
 export function useNodeValue<T>(nodeId: string, port: string, hz = 20): T | undefined {
@@ -24,14 +25,14 @@ export function useNodeValue<T>(nodeId: string, port: string, hz = 20): T | unde
   return value
 }
 
-const VOICE_KEY = 'singularity.coachVoice'
+const VOICE_KEY = 'coachVoice'
 
 /** Spoken feedback through the browser's own voice: instant and offline, unlike a cloned voice. */
 export function useSpeech() {
-  const [on, setOn] = useState(() => localStorage.getItem(VOICE_KEY) !== 'off')
+  const [on, setOn] = useState(() => getPref(VOICE_KEY) !== 'off')
   const lastAt = useRef(new Map<string, number>())
   const toggle = () => {
-    localStorage.setItem(VOICE_KEY, on ? 'off' : 'on')
+    setPref(VOICE_KEY, on ? 'off' : 'on')
     if (on) speechSynthesis?.cancel()
     setOn(!on)
   }

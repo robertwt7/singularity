@@ -1,7 +1,6 @@
 import { engine } from '../engine/engine'
-import * as local from '../coach/study/local'
 import { useStore } from '../store'
-import { onUserChange } from './auth'
+import { onUserChange, sessionLost } from './auth'
 import { pullPrefs } from './prefs'
 
 /**
@@ -15,6 +14,8 @@ import { pullPrefs } from './prefs'
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 async function claimDevice() {
+  // Study's IndexedDB code loads only when someone signs in.
+  const local = await import('../coach/study/local')
   let data: Awaited<ReturnType<typeof local.exportAll>> | null = null
   try {
     data = await local.exportAll()
@@ -25,6 +26,7 @@ async function claimDevice() {
   const res = await engine.services.api
     .fetch('/api/me/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: hasStudy ? JSON.stringify(data) : '' })
     .catch(() => null)
+  if (res?.status === 401) sessionLost()
   if (!res?.ok) return
   const moved = (await res.json()) as { sessions: number; voices: number; published: number; packs: number; updated: number }
   if (hasStudy) await local.clearAll().catch(() => {})

@@ -1,4 +1,5 @@
 import { Modal } from '../ui/Modal'
+import { useStore } from '../store'
 import { best, streak, type Session } from './api'
 import { formatTime } from './CoachLayout'
 
@@ -29,10 +30,11 @@ export function History({
   unit: (detail: string) => string
 }) {
   const days = streak(sessions)
+  const signedIn = useStore((s) => !!s.user)
   return (
     <Modal open={open} onClose={onClose} title="Your history">
       {sessions.length === 0 ? (
-        <p className="text-muted">Nothing yet. Finish a session and it shows up here, on this device.</p>
+        <p className="text-muted">Nothing yet. Finish a session and it shows up here, {signedIn ? 'in your account' : 'on this device'}.</p>
       ) : (
         <div className="space-y-6">
           <p className="text-lg">

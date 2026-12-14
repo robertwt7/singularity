@@ -1,4 +1,5 @@
 import { engine } from '../engine/engine'
+import { getPref, setPref } from '../lib/prefs'
 
 export type SessionKind = 'reps' | 'speech' | 'pulse' | 'desk' | 'translate' | 'hands' | 'study'
 
@@ -48,9 +49,9 @@ export async function postAttempt(slug: string, body: { name: string; count: num
   return !!res?.ok
 }
 
-const NAME_KEY = 'singularity.name'
-export const savedName = () => localStorage.getItem(NAME_KEY) ?? ''
-export const rememberName = (name: string) => localStorage.setItem(NAME_KEY, name.trim())
+const NAME_KEY = 'name'
+export const savedName = () => getPref(NAME_KEY) ?? ''
+export const rememberName = (name: string) => setPref(NAME_KEY, name.trim())
 
 const day = (t: number) => {
   const d = new Date(t)
